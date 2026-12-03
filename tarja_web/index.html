@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Municipalidad de Tartagal - Tarja Digital</title>
+    <link rel="icon" type="image/png" href="logo.png">
+    <link rel="icon" type="image/png" href="https://tarja-api.onrender.com/logo.png">
+    <link rel="apple-touch-icon" href="logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -33,7 +36,7 @@
         </div>
     </nav>
 
-    <!-- VISTA 1: TERMINAL EMPLEADOS CON AUTOLIMPIEZA A LOS 6 SEGUNDOS -->
+    <!-- VISTA 1: TERMINAL EMPLEADOS -->
     <div id="vista-kiosco" class="max-w-lg mx-auto mt-8 bg-white p-7 rounded-2xl shadow-xl border border-slate-200/80 border-t-4 border-t-green-700 text-center mb-12">
         <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Terminal de Autogestión</h2>
         <p class="text-slate-500 text-sm mt-1 mb-4">Ingrese su DNI sin puntos y mire hacia la cámara para registrar su asistencia</p>
@@ -69,8 +72,27 @@
         <button onclick="registrarFichaje('consulta')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 rounded-xl text-sm shadow tracking-wide">
             CONSULTAR MIS HORAS TRABAJADAS HOY Y EN EL MES
         </button>
+    </div>
 
-        <div id="alerta-kiosco" class="mt-5 p-4 rounded-xl hidden text-left"></div>
+    <!-- MODAL DE CONFIRMACIÓN DE FICHAJE (15 SEGUNDOS + BOTÓN X) -->
+    <div id="modal-kiosco" onclick="cerrarModalKiosco()" class="fixed inset-0 bg-slate-950/75 hidden items-center justify-center z-50 p-4">
+        <div id="caja-modal-kiosco" class="relative bg-white rounded-2xl max-w-lg w-full p-7 shadow-2xl border-t-8 border-emerald-600 text-center" onclick="event.stopPropagation()">
+            <button onclick="cerrarModalKiosco()" aria-label="Cerrar"
+                class="absolute top-3.5 right-3.5 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 font-extrabold text-xl flex items-center justify-center transition">
+                ✕
+            </button>
+
+            <div id="contenido-modal-kiosco" class="mt-2"></div>
+
+            <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                <span id="contador-modal-kiosco" class="text-xs font-semibold text-slate-500">
+                    Esta ventana se cerrará automáticamente en 15 segundos
+                </span>
+                <button onclick="cerrarModalKiosco()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow transition">
+                    Cerrar
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- VISTA 2: PANEL ADMINISTRATIVO -->
@@ -528,17 +550,14 @@
 
     <script>
         const API_BASE = "https://tarja-api.onrender.com";
-        let tokenAdmin = sessionStorage.getItem('tarja_rrhh_token') || null;
-        let rolActual = sessionStorage.getItem('tarja_operador_rol') || 'reportes';
-        let operadorActual = sessionStorage.getItem('tarja_operador_nombre') || 'OPERADOR';
+        // Sesión persistente en localStorage: solo se cierra cuando el operador toca "Cerrar Sesión"
+        let tokenAdmin = localStorage.getItem('tarja_rrhh_token') || null;
+        let rolActual = localStorage.getItem('tarja_operador_rol') || 'reportes';
+        let operadorActual = localStorage.getItem('tarja_operador_nombre') || 'OPERADOR';
         let listaEmpleadosGlobal = [];
         let camaraLista = false;
-        let timerInactividad = null;
-        let timerAlertaKiosco = null;
-
-        localStorage.removeItem('tarja_rrhh_token');
-        localStorage.removeItem('tarja_operador_rol');
-        localStorage.removeItem('tarja_operador_nombre');
+        let intervaloModalKiosco = null;
+        let panelInicializado = false;
 
         (function inicializarSelectorMes() {
             const hoy = new Date();
@@ -550,18 +569,24 @@
             if (selAnio) selAnio.value = anioStr;
         })();
 
-        function reiniciarRelojInactividad() {
-            if (!tokenAdmin) return;
-            clearTimeout(timerInactividad);
-            timerInactividad = setTimeout(() => {
-                if (tokenAdmin) {
-                    cerrarSesionRRHH();
-                    cambiarPestana('kiosco');
-                }
-            }, 10 * 60 * 1000);
+        function actualizarBarraSesion() {
+            const btnNavLogout = document.getElementById('btn-nav-logout');
+            const btnTabRrhh = document.getElementById('btn-tab-rrhh');
+            if (tokenAdmin) {
+                btnNavLogout.classList.remove('hidden');
+                btnTabRrhh.innerText = "Panel de Gestión";
+            } else {
+                btnNavLogout.classList.add('hidden');
+                btnTabRrhh.innerText = "Iniciar Sesión";
+            }
         }
-        window.addEventListener('mousemove', reiniciarRelojInactividad);
-        window.addEventListener('keydown', reiniciarRelojInactividad);
+        actualizarBarraSesion();
+
+        // Mantiene despierto el servidor y la base de datos cada 15 segundos mientras la web esté abierta
+        fetch(`${API_BASE}/ping`).catch(() => {});
+        setInterval(() => {
+            fetch(`${API_BASE}/ping`).catch(() => {});
+        }, 15000);
 
         async function iniciarCamara() {
             const video = document.getElementById('video-camara');
@@ -596,24 +621,36 @@
             document.getElementById('reloj-vivo').innerText = new Date().toLocaleTimeString('es-AR', {hour12: false});
         }, 1000);
 
-        // Mantiene despierto el servidor y la base de datos cada 15 segundos mientras la web esté abierta
-        fetch(`${API_BASE}/ping`).catch(() => {});
-        setInterval(() => {
-            fetch(`${API_BASE}/ping`).catch(() => {});
-        }, 15000);
-
         document.getElementById('dni-kiosco').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') registrarFichaje('entrada');
         });
 
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                cerrarModalKiosco();
+                cerrarModalFoto();
+                cerrarModalAsistenciaManual();
+            }
+        });
+
         function cambiarPestana(tab) {
             const esKiosco = (tab === 'kiosco');
-            if (esKiosco && tokenAdmin) {
-                cerrarSesionRRHH();
-            }
             document.getElementById('vista-kiosco').classList.toggle('hidden', !esKiosco);
             document.getElementById('vista-rrhh').classList.toggle('hidden', esKiosco);
-            if (!esKiosco) verificarEstadoLogin();
+
+            document.getElementById('btn-tab-kiosco').className = esKiosco
+                ? "bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition-all duration-150"
+                : "bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition-all duration-150";
+            document.getElementById('btn-tab-rrhh').className = !esKiosco
+                ? "bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition-all duration-150"
+                : "bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition-all duration-150";
+
+            actualizarBarraSesion();
+            if (esKiosco) {
+                document.getElementById('dni-kiosco').focus();
+            } else {
+                verificarEstadoLogin();
+            }
         }
 
         function cambiarSubPestanaAdmin(sub) {
@@ -635,26 +672,63 @@
             if (sub === 'catalogos') cargarFeriadosWeb();
         }
 
-        function programarLimpiezaKiosco() {
-            clearTimeout(timerAlertaKiosco);
-            timerAlertaKiosco = setTimeout(() => {
-                const alerta = document.getElementById('alerta-kiosco');
-                const input = document.getElementById('dni-kiosco');
-                alerta.classList.add('hidden');
-                input.value = '';
+        // PANTALLA EMERGENTE DEL KIOSCO (15 SEGUNDOS + BOTÓN X)
+        function mostrarModalKiosco({ tipoEstilo = 'exito', htmlContenido = '' }) {
+            clearInterval(intervaloModalKiosco);
+
+            const modal = document.getElementById('modal-kiosco');
+            const caja = document.getElementById('caja-modal-kiosco');
+            const contenido = document.getElementById('contenido-modal-kiosco');
+            const contador = document.getElementById('contador-modal-kiosco');
+
+            if (tipoEstilo === 'exito') {
+                caja.className = "relative bg-emerald-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-emerald-400 border-t-8 border-t-emerald-700 text-center";
+            } else if (tipoEstilo === 'aviso') {
+                caja.className = "relative bg-amber-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-amber-300 border-t-8 border-t-amber-600 text-center";
+            } else {
+                caja.className = "relative bg-red-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-red-300 border-t-8 border-t-red-700 text-center";
+            }
+
+            contenido.innerHTML = htmlContenido;
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            let segundosRestantes = 15;
+            contador.innerText = `Esta ventana se cerrará automáticamente en ${segundosRestantes} segundos`;
+
+            intervaloModalKiosco = setInterval(() => {
+                segundosRestantes--;
+                if (segundosRestantes <= 0) {
+                    cerrarModalKiosco();
+                } else {
+                    contador.innerText = `Esta ventana se cerrará automáticamente en ${segundosRestantes} ${segundosRestantes === 1 ? 'segundo' : 'segundos'}`;
+                }
+            }, 1000);
+        }
+
+        function cerrarModalKiosco() {
+            clearInterval(intervaloModalKiosco);
+            const modal = document.getElementById('modal-kiosco');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            const input = document.getElementById('dni-kiosco');
+            if (input && !document.getElementById('vista-kiosco').classList.contains('hidden')) {
                 input.focus();
-            }, 6000);
+            }
         }
 
         async function registrarFichaje(tipo) {
             const input = document.getElementById('dni-kiosco');
             const dni = input.value.trim();
-            const alerta = document.getElementById('alerta-kiosco');
 
             if (!dni) {
-                alerta.className = "mt-5 p-4 rounded-xl bg-amber-100 text-amber-900 border border-amber-300 block font-bold text-center";
-                alerta.innerText = "Ingrese su número de DNI.";
-                programarLimpiezaKiosco();
+                mostrarModalKiosco({
+                    tipoEstilo: 'aviso',
+                    htmlContenido: `
+                        <div class="text-xl font-extrabold text-amber-950 mb-2">Falta ingresar el DNI</div>
+                        <p class="text-sm font-semibold text-amber-900">Por favor, ingrese su número de DNI sin puntos antes de presionar el botón.</p>
+                    `
+                });
                 return;
             }
 
@@ -688,26 +762,37 @@
                 const data = await res.json();
 
                 if (res.ok) {
-                    alerta.className = "mt-5 p-5 rounded-xl bg-emerald-50 text-emerald-950 border-2 border-emerald-500 block";
-                    alerta.innerHTML = `
-                        <div class="text-xl font-extrabold">${data.empleado}</div>
-                        <div class="text-xs uppercase text-emerald-700 font-bold mb-2">Sector: ${data.sector}</div>
-                        <div class="font-bold text-base">${data.mensaje}</div>
-                        <div class="mt-2 text-xs bg-white p-2.5 rounded-lg border border-emerald-200 font-semibold text-slate-700">${data.submensaje}</div>
-                    `;
                     input.value = "";
-                    input.focus();
-                    programarLimpiezaKiosco();
+                    mostrarModalKiosco({
+                        tipoEstilo: 'exito',
+                        htmlContenido: `
+                            <div class="text-2xl font-extrabold text-emerald-950 leading-tight">${data.empleado}</div>
+                            <div class="text-xs uppercase text-emerald-700 font-extrabold tracking-wider mt-1 mb-4">SECTOR: ${data.sector}</div>
+                            <div class="text-lg font-extrabold text-emerald-900 mb-3">${data.mensaje}</div>
+                            <div class="text-sm bg-white p-3.5 rounded-xl border border-emerald-200 font-semibold text-slate-700 leading-relaxed shadow-sm">
+                                ${data.submensaje}
+                            </div>
+                        `
+                    });
                 } else {
-                    alerta.className = "mt-5 p-5 rounded-xl bg-red-50 text-red-900 border-2 border-red-300 block font-bold";
-                    alerta.innerText = data.detail || "No se pudo procesar.";
-                    input.focus();
-                    programarLimpiezaKiosco();
+                    mostrarModalKiosco({
+                        tipoEstilo: 'error',
+                        htmlContenido: `
+                            <div class="text-xl font-extrabold text-red-900 mb-2">No se pudo registrar</div>
+                            <div class="text-sm bg-white p-3.5 rounded-xl border border-red-200 font-bold text-red-800">
+                                ${data.detail || "No se pudo procesar la solicitud."}
+                            </div>
+                        `
+                    });
                 }
             } catch (err) {
-                alerta.className = "mt-5 p-5 rounded-xl bg-red-50 text-red-900 block font-bold";
-                alerta.innerText = "Error de conexión con el servidor.";
-                programarLimpiezaKiosco();
+                mostrarModalKiosco({
+                    tipoEstilo: 'error',
+                    htmlContenido: `
+                        <div class="text-xl font-extrabold text-red-900 mb-2">Error de conexión</div>
+                        <p class="text-sm font-semibold text-red-800">No se pudo conectar con el servidor. Intente nuevamente en unos segundos.</p>
+                    `
+                });
             }
         }
 
@@ -744,11 +829,12 @@
                     tokenAdmin = data.access_token;
                     rolActual = data.rol;
                     operadorActual = data.nombre_completo || data.usuario;
-                    sessionStorage.setItem('tarja_rrhh_token', tokenAdmin);
-                    sessionStorage.setItem('tarja_operador_rol', rolActual);
-                    sessionStorage.setItem('tarja_operador_nombre', operadorActual);
+                    localStorage.setItem('tarja_rrhh_token', tokenAdmin);
+                    localStorage.setItem('tarja_operador_rol', rolActual);
+                    localStorage.setItem('tarja_operador_nombre', operadorActual);
                     document.getElementById('pass-rrhh').value = '';
-                    reiniciarRelojInactividad();
+                    panelInicializado = false;
+                    actualizarBarraSesion();
                     verificarEstadoLogin();
                 } else {
                     errBox.innerText = data.detail || "Credenciales inválidas.";
@@ -762,14 +848,17 @@
 
         function cerrarSesionRRHH() {
             tokenAdmin = null;
-            clearTimeout(timerInactividad);
-            sessionStorage.clear();
+            panelInicializado = false;
             localStorage.removeItem('tarja_rrhh_token');
+            localStorage.removeItem('tarja_operador_rol');
+            localStorage.removeItem('tarja_operador_nombre');
+            sessionStorage.clear();
             document.getElementById('user-rrhh').value = '';
             document.getElementById('pass-rrhh').value = '';
             document.getElementById('contenedor-tabla-vivo').classList.add('hidden');
-            document.getElementById('btn-nav-logout').classList.add('hidden');
-            verificarEstadoLogin();
+            actualizarBarraSesion();
+            document.getElementById('caja-login-rrhh').classList.remove('hidden');
+            document.getElementById('panel-descargas-rrhh').classList.add('hidden');
         }
 
         function configurarBotonesSegunRol() {
@@ -787,7 +876,6 @@
             else if (puedeCargar) etiquetaRol = "CARGA DE PADRÓN Y REPORTES";
 
             document.getElementById('badge-rol').innerText = `${operadorActual} (${etiquetaRol})`;
-            cambiarSubPestanaAdmin('reportes');
         }
 
         async function cargarCatalogosCompletos() {
@@ -910,28 +998,51 @@
         async function verificarEstadoLogin() {
             const loginBox = document.getElementById('caja-login-rrhh');
             const panelBox = document.getElementById('panel-descargas-rrhh');
-            const btnNavLogout = document.getElementById('btn-nav-logout');
 
             if (!tokenAdmin) {
                 loginBox.classList.remove('hidden');
                 panelBox.classList.add('hidden');
-                btnNavLogout.classList.add('hidden');
+                actualizarBarraSesion();
                 return;
             }
 
-            const res = await fetch(`${API_BASE}/admin/sectores`, {
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-
-            if (res.ok) {
-                configurarBotonesSegunRol();
-                await cargarCatalogosCompletos();
-                seleccionarPeriodo('dia');
+            // Si ya estaba inicializado en esta carga, mostramos el panel sin volver a reiniciar pestañas ni pedir login
+            if (panelInicializado) {
                 loginBox.classList.add('hidden');
                 panelBox.classList.remove('hidden');
-                btnNavLogout.classList.remove('hidden');
-            } else {
-                cerrarSesionRRHH();
+                actualizarBarraSesion();
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/admin/sectores`, {
+                    headers: {'Authorization': 'Bearer ' + tokenAdmin}
+                });
+
+                if (res.ok) {
+                    configurarBotonesSegunRol();
+                    cambiarSubPestanaAdmin('reportes');
+                    await cargarCatalogosCompletos();
+                    seleccionarPeriodo('dia');
+                    panelInicializado = true;
+                    loginBox.classList.add('hidden');
+                    panelBox.classList.remove('hidden');
+                    actualizarBarraSesion();
+                } else if (res.status === 401 || res.status === 403) {
+                    // Solo cerramos sesión si el servidor rechaza explícitamente el token
+                    cerrarSesionRRHH();
+                } else {
+                    // Si hubo un error temporal del servidor (ej. 502/503), no borramos la sesión
+                    loginBox.classList.add('hidden');
+                    panelBox.classList.remove('hidden');
+                    actualizarBarraSesion();
+                }
+            } catch (e) {
+                // Ante un microcorte de red, conservamos la sesión abierta
+                configurarBotonesSegunRol();
+                loginBox.classList.add('hidden');
+                panelBox.classList.remove('hidden');
+                actualizarBarraSesion();
             }
         }
 

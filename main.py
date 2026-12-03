@@ -1251,7 +1251,7 @@ def exportar_excel_diario(
 
     writer.writerow([
         "Fecha",
-        "Legajo",
+        "Cuil",
         "DNI",
         "Apellido y Nombre",
         "Estado",
