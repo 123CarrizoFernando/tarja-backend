@@ -36,26 +36,37 @@
         </div>
     </nav>
 
-    <!-- VISTA 1: TERMINAL EMPLEADOS (CON BLOQUEO DE PC NO AUTORIZADA) -->
+    <!-- VISTA 1: TERMINAL EMPLEADOS (PC AUTORIZADA / WI-FI MUNI / GPS CELULAR) -->
     <div id="vista-kiosco" class="max-w-lg mx-auto mt-8 mb-12 px-3">
 
-        <!-- PANTALLA DE BLOQUEO SI LA PC NO ESTÁ AUTORIZADA -->
+        <!-- PANTALLA DE BLOQUEO SI NO CUMPLE PC, WI-FI NI GPS -->
         <div id="kiosco-bloqueado" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 border-t-8 border-t-red-700 text-center">
             <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-extrabold text-2xl">
                 !
             </div>
-            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-2">Equipo No Autorizado</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-5">
-                Esta computadora o dispositivo no está habilitado como terminal oficial de fichaje de la Municipalidad de Tartagal.
+            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-2">Acceso de Fichaje Restringido</h2>
+            <p id="mensaje-bloqueo-kiosco" class="text-slate-600 text-sm leading-relaxed mb-5">
+                Este dispositivo no está autorizado como PC municipal ni conectado a una red Wi-Fi oficial de la Municipalidad.
             </p>
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 text-left space-y-1.5 mb-6">
-                <p class="font-bold text-slate-800">¿Es una PC oficial de la Municipalidad?</p>
-                <p>1. Presione <b>Iniciar Sesión</b> con una cuenta de <b>Administrador Total</b>.</p>
-                <p>2. Ingrese a la pestaña <b>6. PCs Autorizadas</b>.</p>
-                <p>3. Escriba el nombre de esta oficina y presione <b>Autorizar ESTA PC</b>.</p>
+
+            <!-- BOTÓN GPS PARA CELULARES CON DATOS MÓVILES -->
+            <div id="caja-validar-gps" class="mb-5">
+                <button onclick="validarUbicacionGPS()" id="btn-validar-gps" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 px-5 rounded-xl text-sm shadow-md transition">
+                    Validar Ubicación por GPS (Para Celulares)
+                </button>
+                <p id="estado-gps-kiosco" class="text-xs text-slate-500 mt-2"></p>
             </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 text-left space-y-1.5 mb-5">
+                <p class="font-bold text-slate-800">Formas habilitadas para fichar:</p>
+                <p>• Utilizando una <b>PC autorizada</b> de la Municipalidad.</p>
+                <p>• Desde su celular conectado al <b>Wi-Fi oficial</b> de la Municipalidad.</p>
+                <p>• Desde su celular con <b>4G/5G validando GPS</b> dentro del edificio municipal.</p>
+                <p id="info-ip-detectada" class="text-[11px] text-slate-400 pt-1 font-mono"></p>
+            </div>
+
             <button onclick="verificarTerminalActual()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-5 py-2.5 rounded-lg text-xs transition">
-                Reintentar Verificación
+                Reintentar Verificación (Wi-Fi / PC)
             </button>
         </div>
 
@@ -79,7 +90,7 @@
                 </div>
             </div>
 
-            <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
+            <div id="aviso-foto-kiosco" class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
                 Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.
             </div>
 
@@ -173,7 +184,7 @@
                         5. Auditoría Total
                     </button>
                     <button onclick="cambiarSubPestanaAdmin('terminales')" id="btn-sub-terminales" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        6. PCs Autorizadas
+                        6. PCs, Wi-Fi y GPS
                     </button>
                     <button onclick="cerrarSesionRRHH()" class="bg-red-700 hover:bg-red-800 text-white font-bold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">
                         Cerrar Sesión
@@ -495,7 +506,7 @@
                 <div class="flex justify-between items-center mb-4">
                     <div>
                         <h3 class="text-xl font-extrabold text-slate-800">Registro de Auditoría del Sistema</h3>
-                        <p class="text-slate-500 text-xs">Historial de quién realizó cada alta, modificación de horario, licencia, feriado, terminal o bloqueo de usuario.</p>
+                        <p class="text-slate-500 text-xs">Historial de quién realizó cada alta, modificación de horario, licencia, feriado, acceso o bloqueo de usuario.</p>
                     </div>
                     <button onclick="cargarAuditoriaWeb()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">Actualizar</button>
                 </div>
@@ -515,50 +526,151 @@
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 6: AUTORIZACIÓN DE TERMINALES (LLAVE POR PC) -->
-            <div id="subvista-terminales" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-700 hidden">
-                <h3 class="text-xl font-extrabold text-slate-800 mb-1">PCs Autorizadas como Terminales de Fichaje (Exclusivo Admin Total)</h3>
-                <p class="text-slate-500 text-xs mb-5">Solo las computadoras habilitadas aquí pueden registrar entradas y salidas de empleados. Ningún celular o PC externa podrá fichar sin esta llave.</p>
+            <!-- SUB-PESTAÑA 6: CONTROL DE ACCESOS (PCs AUTORIZADAS, WI-FI POR IP Y ZONAS GPS) -->
+            <div id="subvista-terminales" class="space-y-6 hidden">
 
-                <!-- Estado actual de ESTA PC -->
-                <div id="estado-pc-actual" class="p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-slate-50 border-slate-200">
-                    <div>
-                        <span class="text-xs font-bold uppercase text-slate-500 block">Estado de esta computadora</span>
-                        <span id="texto-estado-pc-actual" class="font-extrabold text-sm text-slate-800">Verificando...</span>
-                    </div>
-                    <button onclick="quitarLlaveLocal()" id="btn-quitar-llave-local" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3.5 py-2 rounded-lg text-xs">
-                        Desvincular llave de este navegador
-                    </button>
-                </div>
+                <!-- BLOQUE A: PCs AUTORIZADAS (LLAVE POR PC) -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-700">
+                    <h3 class="text-lg font-extrabold text-slate-800 mb-1">1. PCs Autorizadas como Terminales Fijas (Llave por Navegador)</h3>
+                    <p class="text-slate-500 text-xs mb-4">Autorice computadoras físicas de oficinas municipales para que siempre puedan fichar sin depender de la IP ni del GPS.</p>
 
-                <!-- Formulario para autorizar ESTA PC -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 mb-6">
-                    <div class="md:col-span-2">
-                        <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nombre / Ubicación de esta PC</label>
-                        <input type="text" id="nueva-terminal-nombre" placeholder="Ej: PC HALL CENTRAL / PC MESA DE ENTRADA / PC OBRAS PÚBLICAS" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm">
-                    </div>
-                    <div class="flex items-end">
-                        <button onclick="autorizarEstaPC()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
-                            Autorizar ESTA PC como Terminal
+                    <div id="estado-pc-actual" class="p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-slate-50 border-slate-200">
+                        <div>
+                            <span class="text-xs font-bold uppercase text-slate-500 block">Estado actual de este equipo</span>
+                            <span id="texto-estado-pc-actual" class="font-extrabold text-sm text-slate-800">Verificando...</span>
+                        </div>
+                        <button onclick="quitarLlaveLocal()" id="btn-quitar-llave-local" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3.5 py-2 rounded-lg text-xs">
+                            Desvincular llave de este navegador
                         </button>
                     </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 mb-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nombre / Ubicación de esta PC</label>
+                            <input type="text" id="nueva-terminal-nombre" placeholder="Ej: PC HALL CENTRAL / PC MESA DE ENTRADA" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="autorizarEstaPC()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
+                                Autorizar ESTA PC
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-100 text-xs uppercase">
+                                <tr>
+                                    <th class="p-3">Nombre de la Terminal</th>
+                                    <th class="p-3">Autorizada el</th>
+                                    <th class="p-3">Último Fichaje</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3 text-center">Control Remoto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-terminales" class="divide-y"></tbody>
+                        </table>
+                    </div>
                 </div>
 
-                <!-- Tabla de PCs registradas -->
-                <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-100 text-xs uppercase">
-                            <tr>
-                                <th class="p-3">Nombre de la Terminal</th>
-                                <th class="p-3">Autorizada el</th>
-                                <th class="p-3">Último Fichaje</th>
-                                <th class="p-3">Estado</th>
-                                <th class="p-3 text-center">Control Remoto</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tbody-terminales" class="divide-y"></tbody>
-                    </table>
+                <!-- BLOQUE B: REDES WI-FI MUNICIPALES (IP PÚBLICA) -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-blue-700">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-slate-800">2. Redes Wi-Fi Municipales Autorizadas (Para Celulares en el Edificio)</h3>
+                            <p class="text-slate-500 text-xs">Todo empleado que se conecte con su celular al Wi-Fi cuya IP pública esté cargada aquí podrá fichar con foto obligatoria.</p>
+                        </div>
+                        <div class="flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-2 rounded-lg">
+                            <span class="text-xs text-slate-600">IP actual detectada: <b id="ip-actual-admin" class="font-mono text-blue-900">...</b></span>
+                            <button onclick="usarMiIpActual()" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded text-xs">
+                                Usar IP de esta red
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-blue-50/50 p-4 rounded-xl border border-blue-200 mb-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Red / Sede</label>
+                            <input type="text" id="nueva-red-nombre" placeholder="Ej: WI-FI PALACIO MUNICIPAL" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">IP Pública</label>
+                            <input type="text" id="nueva-red-ip" placeholder="Ej: 181.11.7.111" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="agregarRedWifiWeb()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
+                                Autorizar Red Wi-Fi
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-100 text-xs uppercase">
+                                <tr>
+                                    <th class="p-3">Nombre de la Red / Sede</th>
+                                    <th class="p-3">IP Pública</th>
+                                    <th class="p-3">Creada el</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-redes" class="divide-y"></tbody>
+                        </table>
+                    </div>
                 </div>
+
+                <!-- BLOQUE C: ZONAS GPS AUTORIZADAS (PARA CELULARES CON 4G/5G) -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-amber-600">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                        <div>
+                            <h3 class="text-lg font-extrabold text-slate-800">3. Zonas GPS Autorizadas (Para Celulares con Datos Móviles 4G/5G)</h3>
+                            <p class="text-slate-500 text-xs">Permite fichar desde el celular sin Wi-Fi si el GPS verifica que el empleado está dentro del radio en metros (recomendado: 60 a 80 m) + foto obligatoria.</p>
+                        </div>
+                        <button onclick="capturarCoordenadasAdmin()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow">
+                            Obtener mi ubicación actual (GPS)
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-amber-50/60 p-4 rounded-xl border border-amber-200 mb-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Sede</label>
+                            <input type="text" id="nueva-zona-nombre" placeholder="Ej: PALACIO MUNICIPAL" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Latitud</label>
+                            <input type="text" id="nueva-zona-lat" placeholder="-22.5163" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Longitud</label>
+                            <input type="text" id="nueva-zona-lng" placeholder="-63.8013" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Radio (metros)</label>
+                            <input type="number" id="nueva-zona-radio" value="70" min="15" max="2000" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
+                        </div>
+                        <div class="md:col-span-5">
+                            <button onclick="agregarZonaGpsWeb()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
+                                Guardar Zona GPS Autorizada
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-100 text-xs uppercase">
+                                <tr>
+                                    <th class="p-3">Nombre de la Sede</th>
+                                    <th class="p-3">Coordenadas (Lat, Lng)</th>
+                                    <th class="p-3">Radio Permitido</th>
+                                    <th class="p-3">Estado</th>
+                                    <th class="p-3 text-center">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-zonas-gps" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
             </div>
 
         </div>
@@ -629,8 +741,14 @@
         let camaraLista = false;
         let intervaloModalKiosco = null;
         let panelInicializado = false;
+
+        // Estado de autorización del Kiosco (PC / Wi-Fi / GPS)
         let terminalAutorizada = false;
+        let metodoAccesoActual = null; // "pc", "wifi", "gps"
         let nombreTerminalActual = null;
+        let latActual = null;
+        let lngActual = null;
+        let ipActualDetectada = "";
 
         (function inicializarSelectorMes() {
             const hoy = new Date();
@@ -662,59 +780,231 @@
         }, 15000);
 
         // ==========================================
-        // VERIFICACIÓN Y GESTIÓN DE TERMINAL AUTORIZADA
+        // VERIFICACIÓN COMBINADA: PC / WI-FI (IP) / GPS
         // ==========================================
-        function aplicarEstadoTerminalUI(autorizada, nombre) {
-            terminalAutorizada = autorizada;
-            nombreTerminalActual = nombre;
+        function aplicarEstadoTerminalUI(data) {
+            terminalAutorizada = data.autorizada === true;
+            metodoAccesoActual = data.metodo || null;
+            nombreTerminalActual = data.nombre || null;
 
-            document.getElementById('kiosco-bloqueado').classList.toggle('hidden', autorizada);
-            document.getElementById('kiosco-habilitado').classList.toggle('hidden', !autorizada);
-
-            if (autorizada) {
-                document.getElementById('badge-nombre-terminal').innerText = `TERMINAL: ${nombre}`;
-                if (!camaraLista) iniciarCamara();
+            if (data.ip) {
+                ipActualDetectada = data.ip;
+                const infoIp = document.getElementById('info-ip-detectada');
+                if (infoIp) infoIp.innerText = `IP detectada en esta conexión: ${data.ip}`;
             }
 
+            document.getElementById('kiosco-bloqueado').classList.toggle('hidden', terminalAutorizada);
+            document.getElementById('kiosco-habilitado').classList.toggle('hidden', !terminalAutorizada);
+
+            if (terminalAutorizada) {
+                const prefijo = metodoAccesoActual === 'pc' ? 'TERMINAL PC' : (metodoAccesoActual === 'wifi' ? 'ACCESO WI-FI' : 'ACCESO GPS');
+                document.getElementById('badge-nombre-terminal').innerText = `${prefijo}: ${nombreTerminalActual}`;
+
+                const avisoFoto = document.getElementById('aviso-foto-kiosco');
+                if (metodoAccesoActual === 'wifi' || metodoAccesoActual === 'gps') {
+                    avisoFoto.innerText = "Modo Celular: Es obligatorio tener la cámara habilitada para capturar su fotografía al marcar Entrada o Salida.";
+                } else {
+                    avisoFoto.innerText = "Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.";
+                }
+
+                if (!camaraLista) iniciarCamara();
+            } else {
+                const msgBloqueo = document.getElementById('mensaje-bloqueo-kiosco');
+                if (msgBloqueo && data.detalle) {
+                    msgBloqueo.innerText = data.detalle;
+                }
+            }
+
+            // Actualizar banner en la pestaña 6 si existe
             const cajaEstado = document.getElementById('estado-pc-actual');
             const txtEstado = document.getElementById('texto-estado-pc-actual');
             const btnQuitar = document.getElementById('btn-quitar-llave-local');
+            const tieneLlaveLocal = Boolean(localStorage.getItem('tarja_terminal_token'));
+
             if (cajaEstado && txtEstado) {
-                if (autorizada) {
-                    cajaEstado.className = "p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-emerald-50 border-emerald-300";
+                if (terminalAutorizada) {
+                    cajaEstado.className = "p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-emerald-50 border-emerald-300";
                     txtEstado.className = "font-extrabold text-sm text-emerald-900";
-                    txtEstado.innerText = `AUTORIZADA COMO: ${nombre}`;
-                    btnQuitar.classList.remove('hidden');
+                    txtEstado.innerText = `HABILITADO POR ${metodoAccesoActual.toUpperCase()}: ${nombreTerminalActual}`;
                 } else {
-                    cajaEstado.className = "p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-red-50 border-red-200";
+                    cajaEstado.className = "p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-red-50 border-red-200";
                     txtEstado.className = "font-extrabold text-sm text-red-800";
-                    txtEstado.innerText = "NO AUTORIZADA (Bloqueada para fichaje de empleados)";
-                    btnQuitar.classList.add('hidden');
+                    txtEstado.innerText = "NO AUTORIZADO COMO PC FIJA NI WI-FI MUNICIPAL";
                 }
+                btnQuitar.classList.toggle('hidden', !tieneLlaveLocal);
             }
         }
 
         async function verificarTerminalActual() {
-            const llave = localStorage.getItem('tarja_terminal_token');
-            if (!llave) {
-                aplicarEstadoTerminalUI(false, null);
-                return;
+            const llave = localStorage.getItem('tarja_terminal_token') || '';
+            let url = `${API_BASE}/kiosco/verificar-terminal?token=${encodeURIComponent(llave)}`;
+            if (latActual !== null && lngActual !== null) {
+                url += `&lat=${latActual}&lng=${lngActual}`;
             }
+
             try {
-                const res = await fetch(`${API_BASE}/kiosco/verificar-terminal?token=${encodeURIComponent(llave)}`);
+                const res = await fetch(url);
                 if (res.ok) {
                     const data = await res.json();
-                    if (data.autorizada) {
-                        aplicarEstadoTerminalUI(true, data.nombre);
-                    } else {
-                        aplicarEstadoTerminalUI(false, null);
-                    }
+                    aplicarEstadoTerminalUI(data);
                 }
             } catch (e) {
-                // Si hubo error momentáneo de red, no borramos la llave local
+                // Ante microcorte de red no alteramos estado local
             }
         }
         verificarTerminalActual();
+
+        function validarUbicacionGPS() {
+            const estadoGps = document.getElementById('estado-gps-kiosco');
+            const btnGps = document.getElementById('btn-validar-gps');
+
+            if (!navigator.geolocation) {
+                estadoGps.innerText = "Este navegador o dispositivo no soporta geolocalización GPS.";
+                return;
+            }
+
+            btnGps.disabled = true;
+            btnGps.innerText = "Obteniendo ubicación GPS...";
+            estadoGps.innerText = "Acepte el permiso de ubicación en su navegador...";
+
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    latActual = pos.coords.latitude;
+                    lngActual = pos.coords.longitude;
+                    const precision = Math.round(pos.coords.accuracy || 0);
+                    estadoGps.innerText = `Ubicación obtenida (precisión ±${precision}m). Verificando distancia...`;
+
+                    await verificarTerminalActual();
+
+                    btnGps.disabled = false;
+                    btnGps.innerText = "Validar Ubicación por GPS (Para Celulares)";
+                    if (!terminalAutorizada) {
+                        estadoGps.innerText = "Ubicación verificada: se encuentra fuera del rango permitido.";
+                    }
+                },
+                (err) => {
+                    btnGps.disabled = false;
+                    btnGps.innerText = "Validar Ubicación por GPS (Para Celulares)";
+                    if (err.code === 1) {
+                        estadoGps.innerText = "Permiso de ubicación denegado. Active el GPS y permita el acceso en su navegador.";
+                    } else {
+                        estadoGps.innerText = "No se pudo obtener la señal GPS. Intente nuevamente cerca de una ventana o al aire libre.";
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+            );
+        }
+
+        // ==========================================
+        // ADMINISTRACIÓN: PCs, REDES WI-FI Y ZONAS GPS
+        // ==========================================
+        async function cargarAccesosCompletosWeb() {
+            await verificarTerminalActual();
+            const headers = {'Authorization': 'Bearer ' + tokenAdmin};
+
+            const [resTerm, resRedes, resZonas, resIp] = await Promise.all([
+                fetch(`${API_BASE}/admin/terminales`, {headers}),
+                fetch(`${API_BASE}/admin/redes`, {headers}),
+                fetch(`${API_BASE}/admin/zonas-gps`, {headers}),
+                fetch(`${API_BASE}/admin/mi-ip`, {headers})
+            ]);
+
+            if (resIp.ok) {
+                const dIp = await resIp.json();
+                ipActualDetectada = dIp.ip;
+                document.getElementById('ip-actual-admin').innerText = dIp.ip;
+            }
+
+            if (resTerm.ok) {
+                const lista = await resTerm.json();
+                const tbody = document.getElementById('tbody-terminales');
+                tbody.innerHTML = lista.length === 0
+                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay PCs autorizadas todavía.</td></tr>'
+                    : '';
+                lista.forEach(t => {
+                    const badge = t.activa
+                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Autorizada</span>`
+                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Revocada</span>`;
+                    const nomEsc = t.nombre.replace(/'/g, "\\'");
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!t.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3 font-bold text-slate-800">${t.nombre}</td>
+                            <td class="p-3 font-mono text-xs">${t.creada_el}</td>
+                            <td class="p-3 font-mono text-xs text-slate-600">${t.ultimo_uso}</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-center space-x-1.5">
+                                <button onclick="cambiarEstadoTerminalWeb(${t.id}, '${nomEsc}')" class="${t.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
+                                    ${t.activa ? 'Revocar' : 'Reactivar'}
+                                </button>
+                                <button onclick="eliminarTerminalWeb(${t.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            if (resRedes.ok) {
+                const redes = await resRedes.json();
+                const tbody = document.getElementById('tbody-redes');
+                tbody.innerHTML = redes.length === 0
+                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay redes Wi-Fi cargadas.</td></tr>'
+                    : '';
+                redes.forEach(r => {
+                    const badge = r.activa
+                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Activa</span>`
+                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Inactiva</span>`;
+                    const nomEsc = r.nombre.replace(/'/g, "\\'");
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!r.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3 font-bold text-slate-800">${r.nombre}</td>
+                            <td class="p-3 font-mono text-xs font-bold text-blue-900">${r.ip_publica}</td>
+                            <td class="p-3 font-mono text-xs text-slate-600">${r.creada_el}</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-center space-x-1.5">
+                                <button onclick="cambiarEstadoRedWeb(${r.id}, '${nomEsc}')" class="${r.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
+                                    ${r.activa ? 'Desactivar' : 'Activar'}
+                                </button>
+                                <button onclick="eliminarRedWeb(${r.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            if (resZonas.ok) {
+                const zonas = await resZonas.json();
+                const tbody = document.getElementById('tbody-zonas-gps');
+                tbody.innerHTML = zonas.length === 0
+                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay zonas GPS cargadas.</td></tr>'
+                    : '';
+                zonas.forEach(z => {
+                    const badge = z.activa
+                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Activa</span>`
+                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Inactiva</span>`;
+                    const nomEsc = z.nombre.replace(/'/g, "\\'");
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!z.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3 font-bold text-slate-800">${z.nombre}</td>
+                            <td class="p-3 font-mono text-xs">${z.latitud}, ${z.longitud}</td>
+                            <td class="p-3 font-bold text-amber-900">${z.radio_metros} metros</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-center space-x-1.5">
+                                <button onclick="cambiarEstadoZonaGpsWeb(${z.id}, '${nomEsc}')" class="${z.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
+                                    ${z.activa ? 'Desactivar' : 'Activar'}
+                                </button>
+                                <button onclick="eliminarZonaGpsWeb(${z.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
 
         async function autorizarEstaPC() {
             const nombre = document.getElementById('nueva-terminal-nombre').value.trim();
@@ -734,8 +1024,7 @@
             if (res.ok) {
                 localStorage.setItem('tarja_terminal_token', data.llave_token);
                 document.getElementById('nueva-terminal-nombre').value = '';
-                aplicarEstadoTerminalUI(true, data.nombre);
-                cargarTerminalesWeb();
+                await cargarAccesosCompletosWeb();
                 alert(data.mensaje);
             } else {
                 alert(data.detail || "No se pudo autorizar esta PC.");
@@ -743,55 +1032,20 @@
         }
 
         function quitarLlaveLocal() {
-            if (!confirm("¿Desvincular la llave guardada en este navegador? Esta PC dejará de poder fichar.")) return;
+            if (!confirm("¿Desvincular la llave guardada en este navegador?")) return;
             localStorage.removeItem('tarja_terminal_token');
-            aplicarEstadoTerminalUI(false, null);
-        }
-
-        async function cargarTerminalesWeb() {
-            await verificarTerminalActual();
-            const res = await fetch(`${API_BASE}/admin/terminales`, {
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-            if (res.ok) {
-                const lista = await res.json();
-                const tbody = document.getElementById('tbody-terminales');
-                tbody.innerHTML = lista.length === 0
-                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay PCs autorizadas todavía.</td></tr>'
-                    : '';
-                lista.forEach(t => {
-                    const badge = t.activa
-                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Autorizada</span>`
-                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Revocada</span>`;
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 ${!t.activa ? 'opacity-60 bg-red-50/30' : ''}">
-                            <td class="p-3 font-bold text-slate-800">${t.nombre}</td>
-                            <td class="p-3 font-mono text-xs">${t.creada_el}</td>
-                            <td class="p-3 font-mono text-xs text-slate-600">${t.ultimo_uso}</td>
-                            <td class="p-3">${badge}</td>
-                            <td class="p-3 text-center space-x-1.5">
-                                <button onclick="cambiarEstadoTerminalWeb(${t.id}, '${t.nombre.replace(/'/g, "\\'")}')" class="${t.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
-                                    ${t.activa ? 'Revocar' : 'Reactivar'}
-                                </button>
-                                <button onclick="eliminarTerminalWeb(${t.id}, '${t.nombre.replace(/'/g, "\\'")}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
-                                    Eliminar
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-            }
+            verificarTerminalActual();
         }
 
         async function cambiarEstadoTerminalWeb(id, nombre) {
-            if (!confirm(`¿Desea cambiar el estado (Revocar / Reactivar) de la PC "${nombre}"?`)) return;
+            if (!confirm(`¿Cambiar el estado (Revocar / Reactivar) de la PC "${nombre}"?`)) return;
             const res = await fetch(`${API_BASE}/admin/terminales/${id}/estado`, {
                 method: 'PUT',
                 headers: {'Authorization': 'Bearer ' + tokenAdmin}
             });
             const data = await res.json();
             if (res.ok) {
-                await cargarTerminalesWeb();
+                await cargarAccesosCompletosWeb();
                 alert(data.mensaje);
             } else {
                 alert(data.detail || "No se pudo cambiar el estado.");
@@ -806,7 +1060,156 @@
             });
             const data = await res.json();
             if (res.ok) {
-                await cargarTerminalesWeb();
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo eliminar.");
+            }
+        }
+
+        function usarMiIpActual() {
+            if (!ipActualDetectada) {
+                alert("No se pudo detectar la IP actual todavía.");
+                return;
+            }
+            document.getElementById('nueva-red-ip').value = ipActualDetectada;
+            document.getElementById('nueva-red-nombre').focus();
+        }
+
+        async function agregarRedWifiWeb() {
+            const nombre = document.getElementById('nueva-red-nombre').value.trim();
+            const ip_publica = document.getElementById('nueva-red-ip').value.trim();
+            if (!nombre || !ip_publica) {
+                alert("Complete el Nombre de la Red y la IP Pública.");
+                return;
+            }
+            const res = await fetch(`${API_BASE}/admin/redes`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + tokenAdmin,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({nombre: nombre, ip_publica: ip_publica})
+            });
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('nueva-red-nombre').value = '';
+                document.getElementById('nueva-red-ip').value = '';
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo guardar la red Wi-Fi.");
+            }
+        }
+
+        async function cambiarEstadoRedWeb(id, nombre) {
+            if (!confirm(`¿Cambiar el estado de la red Wi-Fi "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/redes/${id}/estado`, {
+                method: 'PUT',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo cambiar el estado.");
+            }
+        }
+
+        async function eliminarRedWeb(id, nombre) {
+            if (!confirm(`¿Eliminar la red Wi-Fi "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/redes/${id}`, {
+                method: 'DELETE',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo eliminar.");
+            }
+        }
+
+        function capturarCoordenadasAdmin() {
+            if (!navigator.geolocation) {
+                alert("Este navegador no soporta GPS.");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    document.getElementById('nueva-zona-lat').value = pos.coords.latitude.toFixed(6);
+                    document.getElementById('nueva-zona-lng').value = pos.coords.longitude.toFixed(6);
+                    alert(`Coordenadas capturadas (precisión ±${Math.round(pos.coords.accuracy || 0)}m). Escriba el nombre de la sede y guarde.`);
+                },
+                () => {
+                    alert("No se pudo obtener la ubicación GPS. Verifique los permisos del navegador.");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+        }
+
+        async function agregarZonaGpsWeb() {
+            const nombre = document.getElementById('nueva-zona-nombre').value.trim();
+            const latitud = parseFloat(document.getElementById('nueva-zona-lat').value.replace(',', '.'));
+            const longitud = parseFloat(document.getElementById('nueva-zona-lng').value.replace(',', '.'));
+            const radio_metros = parseInt(document.getElementById('nueva-zona-radio').value) || 70;
+
+            if (!nombre || isNaN(latitud) || isNaN(longitud)) {
+                alert("Complete Nombre, Latitud y Longitud válidas.");
+                return;
+            }
+
+            const res = await fetch(`${API_BASE}/admin/zonas-gps`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + tokenAdmin,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    nombre: nombre,
+                    latitud: latitud,
+                    longitud: longitud,
+                    radio_metros: radio_metros
+                })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('nueva-zona-nombre').value = '';
+                document.getElementById('nueva-zona-lat').value = '';
+                document.getElementById('nueva-zona-lng').value = '';
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo guardar la zona GPS.");
+            }
+        }
+
+        async function cambiarEstadoZonaGpsWeb(id, nombre) {
+            if (!confirm(`¿Cambiar el estado de la zona GPS "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}/estado`, {
+                method: 'PUT',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarAccesosCompletosWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo cambiar el estado.");
+            }
+        }
+
+        async function eliminarZonaGpsWeb(id, nombre) {
+            if (!confirm(`¿Eliminar la zona GPS "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}`, {
+                method: 'DELETE',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarAccesosCompletosWeb();
                 alert(data.mensaje);
             } else {
                 alert(data.detail || "No se pudo eliminar.");
@@ -826,7 +1229,7 @@
                 estado.innerText = "Cámara activa para verificación de identidad";
             } catch (e) {
                 camaraLista = false;
-                estado.innerText = "Cámara no detectada en este equipo";
+                estado.innerText = "Cámara no detectada o sin permiso";
             }
         }
 
@@ -900,7 +1303,7 @@
             if (sub === 'usuarios') cargarOperadoresWeb();
             if (sub === 'personal') cargarEmpleadosWeb();
             if (sub === 'catalogos') cargarFeriadosWeb();
-            if (sub === 'terminales') cargarTerminalesWeb();
+            if (sub === 'terminales') cargarAccesosCompletosWeb();
         }
 
         function mostrarModalKiosco({ tipoEstilo = 'exito', htmlContenido = '' }) {
@@ -948,10 +1351,9 @@
         }
 
         async function registrarFichaje(tipo) {
-            const llaveTerminal = localStorage.getItem('tarja_terminal_token');
-            if (!llaveTerminal || !terminalAutorizada) {
-                aplicarEstadoTerminalUI(false, null);
-                return;
+            if (!terminalAutorizada) {
+                await verificarTerminalActual();
+                if (!terminalAutorizada) return;
             }
 
             const input = document.getElementById('dni-kiosco');
@@ -966,6 +1368,21 @@
                     `
                 });
                 return;
+            }
+
+            const esCelular = (metodoAccesoActual === 'wifi' || metodoAccesoActual === 'gps');
+            if (esCelular && (tipo === 'entrada' || tipo === 'salida') && !camaraLista) {
+                await iniciarCamara();
+                if (!camaraLista) {
+                    mostrarModalKiosco({
+                        tipoEstilo: 'error',
+                        htmlContenido: `
+                            <div class="text-xl font-extrabold text-red-900 mb-2">Cámara obligatoria</div>
+                            <p class="text-sm font-semibold text-red-800">Para fichar desde su celular debe permitir el acceso a la cámara frontal en el navegador.</p>
+                        `
+                    });
+                    return;
+                }
             }
 
             let valorFotoParaBD = null;
@@ -997,13 +1414,19 @@
                         dni: dni,
                         tipo: tipo,
                         foto_base64: valorFotoParaBD,
-                        terminal_token: llaveTerminal
+                        terminal_token: localStorage.getItem('tarja_terminal_token'),
+                        latitud: latActual,
+                        longitud: lngActual
                     })
                 });
                 const data = await res.json();
 
                 if (res.status === 403) {
-                    aplicarEstadoTerminalUI(false, null);
+                    aplicarEstadoTerminalUI({
+                        autorizada: false,
+                        detalle: data.detail || "Acceso revocado o fuera de rango.",
+                        ip: ipActualDetectada
+                    });
                     return;
                 }
 
@@ -1695,8 +2118,8 @@
                         : ``;
 
                     const cuilLimpio = (a.legajo || '').toString().replace(/[^0-9]/g, '');
-                    const pcInTxt = a.terminal_entrada ? `<br><span class="text-[11px] text-slate-400">PC: ${a.terminal_entrada}</span>` : '';
-                    const pcOutTxt = a.terminal_salida ? `<br><span class="text-[11px] text-slate-400">PC: ${a.terminal_salida}</span>` : '';
+                    const pcInTxt = a.terminal_entrada ? `<br><span class="text-[11px] text-slate-400">${a.terminal_entrada}</span>` : '';
+                    const pcOutTxt = a.terminal_salida ? `<br><span class="text-[11px] text-slate-400">${a.terminal_salida}</span>` : '';
 
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-50">

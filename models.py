@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Date, Time, Boolean, Text
+from sqlalchemy import Column, Integer, String, ForeignKey, Date, Time, Boolean, Text, Float
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -77,6 +77,24 @@ class TerminalAutorizada(Base):
     activa = Column(Boolean, default=True)
     creada_el = Column(String)
     ultimo_uso = Column(String, nullable=True)
+
+class RedAutorizada(Base):
+    __tablename__ = "redes_autorizadas"
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String, unique=True, index=True)
+    ip_publica = Column(String, unique=True, index=True)
+    activa = Column(Boolean, default=True)
+    creada_el = Column(String)
+
+class ZonaGPS(Base):
+    __tablename__ = "zonas_gps"
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String, unique=True, index=True)
+    latitud = Column(Float)
+    longitud = Column(Float)
+    radio_metros = Column(Integer, default=60)
+    activa = Column(Boolean, default=True)
+    creada_el = Column(String)
 
 class AuditoriaLog(Base):
     __tablename__ = "auditoria_logs"
