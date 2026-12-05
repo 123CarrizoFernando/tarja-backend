@@ -91,6 +91,7 @@ class ZonaGPS(Base):
     latitud = Column(Float)
     longitud = Column(Float)
     radio_metros = Column(Integer, default=70)
+    sectores_habilitados = Column(Text, default="[]")
     activa = Column(Boolean, default=True)
     creada_el = Column(String)
 

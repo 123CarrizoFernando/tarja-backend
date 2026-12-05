@@ -13,6 +13,7 @@ import os
 import io
 import csv
 import re
+import json
 import calendar
 import secrets
 import math
@@ -46,6 +47,7 @@ with engine.connect() as conn:
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS activada BOOLEAN DEFAULT TRUE"))
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ip_registro TEXT"))
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ultima_ip TEXT"))
+        conn.execute(text("ALTER TABLE zonas_gps ADD COLUMN IF NOT EXISTS sectores_habilitados TEXT DEFAULT '[]'"))
         conn.commit()
     except Exception as e:
         print("Aviso migración:", e)
@@ -106,6 +108,28 @@ def generar_codigo_unico(db: Session) -> str:
         if not existe:
             return cod
     return str(secrets.randbelow(900000) + 100000)
+
+def parsear_sectores_zona(valor: str | None) -> List[str]:
+    if not valor or valor.strip() in ["", "[]", "TODOS"]:
+        return []
+    try:
+        lista = json.loads(valor)
+        if isinstance(lista, list):
+            return [str(x).strip() for x in lista if str(x).strip()]
+    except Exception:
+        return [x.strip() for x in valor.split(",") if x.strip()]
+    return []
+
+def limpiar_lista_sectores_gps(sectores: List[str] | None) -> List[str]:
+    if not sectores:
+        return []
+    limpios, vistos = [], set()
+    for s in sectores:
+        nom = str(s).strip()
+        if nom and nom.upper() not in ["TODOS", "GENERAL"] and nom.lower() not in vistos:
+            vistos.add(nom.lower())
+            limpios.append(nom)
+    return limpios
 
 def registrar_auditoria(db: Session, usuario_obj: models.Encargado, accion: str, detalle: str):
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
@@ -227,6 +251,7 @@ class ZonaGPSNueva(BaseModel):
     latitud: float
     longitud: float
     radio_metros: int = 70
+    sectores_habilitados: List[str] = []
 
 class AsistenciaManualAdmin(BaseModel):
     dni: str
@@ -304,7 +329,7 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     }
 
 # ==========================================
-# EQUIPOS HABILITADOS POR CÓDIGO DE 1 SOLO USO + ZONAS GPS (SOLO CELULARES)
+# EQUIPOS HABILITADOS POR CÓDIGO DE 1 SOLO USO + ZONAS GPS POR SECTOR
 # ==========================================
 @app.get("/kiosco/verificar-terminal")
 def verificar_terminal_publica(token: str | None = None, db: Session = Depends(get_db)):
@@ -344,7 +369,7 @@ def activar_equipo_con_codigo(datos: ActivarEquipoRequest, request: Request, db:
     ip_actual = obtener_ip_cliente(request)
     llave = secrets.token_urlsafe(32)
     terminal.llave_token = llave
-    terminal.codigo_activacion = None  # Se quema el código de un solo uso
+    terminal.codigo_activacion = None
     terminal.activada = True
     terminal.ip_registro = ip_actual
     terminal.ultima_ip = ip_actual
@@ -458,7 +483,6 @@ def cambiar_estado_terminal(terminal_id: int, db: Session = Depends(get_db), adm
     if not term:
         raise HTTPException(status_code=404, detail="Equipo no encontrado.")
 
-    # Si está intentando reactivar un celular, verificar límite de 1 por sector
     if not term.activa and (term.tipo or "").upper() == "CELULAR":
         otro_cel = db.query(models.TerminalAutorizada).filter(
             models.TerminalAutorizada.id != terminal_id,
@@ -486,7 +510,7 @@ def eliminar_terminal(terminal_id: int, db: Session = Depends(get_db), admin: mo
     registrar_auditoria(db, admin, "ELIMINÓ EQUIPO", f"Eliminó definitivamente el equipo '{nom}'")
     return {"mensaje": f"Equipo '{nom}' eliminado definitivamente."}
 
-# --- ZONAS GPS (APLICAN ÚNICAMENTE A CELULARES HABILITADOS) ---
+# --- ZONAS GPS (APLICAN ÚNICAMENTE A CELULARES HABILITADOS, ENLAZABLES POR SECTOR) ---
 @app.get("/admin/zonas-gps")
 def ver_zonas_gps_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     zonas = db.query(models.ZonaGPS).order_by(models.ZonaGPS.id.desc()).all()
@@ -496,6 +520,7 @@ def ver_zonas_gps_admin(db: Session = Depends(get_db), admin: models.Encargado =
         "latitud": z.latitud,
         "longitud": z.longitud,
         "radio_metros": z.radio_metros,
+        "sectores_habilitados": parsear_sectores_zona(getattr(z, "sectores_habilitados", None)),
         "activa": z.activa,
         "creada_el": z.creada_el
     } for z in zonas]
@@ -511,19 +536,52 @@ def crear_zona_gps_admin(datos: ZonaGPSNueva, db: Session = Depends(get_db), adm
     if existe:
         raise HTTPException(status_code=400, detail="Ya existe una zona GPS con ese nombre.")
 
+    sectores_limpios = limpiar_lista_sectores_gps(datos.sectores_habilitados)
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
     nueva = models.ZonaGPS(
         nombre=nom,
         latitud=datos.latitud,
         longitud=datos.longitud,
         radio_metros=datos.radio_metros,
+        sectores_habilitados=json.dumps(sectores_limpios, ensure_ascii=False),
         activa=True,
         creada_el=ahora_str
     )
     db.add(nueva)
     db.commit()
-    registrar_auditoria(db, admin, "ALTA ZONA GPS", f"Creó zona GPS '{nom}' ({datos.latitud}, {datos.longitud}) radio {datos.radio_metros}m")
-    return {"mensaje": f"Zona GPS '{nom}' (radio {datos.radio_metros} m) guardada con éxito."}
+    etq_sec = ", ".join(sectores_limpios) if sectores_limpios else "TODOS LOS SECTORES"
+    registrar_auditoria(db, admin, "ALTA ZONA GPS", f"Creó zona GPS '{nom}' ({datos.latitud}, {datos.longitud}) radio {datos.radio_metros}m | Sectores: {etq_sec}")
+    return {"mensaje": f"Zona GPS '{nom}' guardada con éxito ({etq_sec})."}
+
+@app.put("/admin/zonas-gps/{zona_id}")
+def editar_zona_gps_admin(zona_id: int, datos: ZonaGPSNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    z = db.query(models.ZonaGPS).filter(models.ZonaGPS.id == zona_id).first()
+    if not z:
+        raise HTTPException(status_code=404, detail="Zona GPS no encontrada.")
+    nom = datos.nombre.strip().upper()
+    if not nom:
+        raise HTTPException(status_code=400, detail="Ingrese un nombre para la ubicación GPS.")
+    if datos.radio_metros < 15 or datos.radio_metros > 2000:
+        raise HTTPException(status_code=400, detail="El radio debe estar entre 15 y 2000 metros.")
+    duplicada = db.query(models.ZonaGPS).filter(
+        func.upper(models.ZonaGPS.nombre) == nom,
+        models.ZonaGPS.id != zona_id
+    ).first()
+    if duplicada:
+        raise HTTPException(status_code=400, detail="Ya existe otra zona GPS con ese nombre.")
+
+    sectores_limpios = limpiar_lista_sectores_gps(datos.sectores_habilitados)
+    nom_anterior = z.nombre
+    z.nombre = nom
+    z.latitud = datos.latitud
+    z.longitud = datos.longitud
+    z.radio_metros = datos.radio_metros
+    z.sectores_habilitados = json.dumps(sectores_limpios, ensure_ascii=False)
+    db.commit()
+
+    etq_sec = ", ".join(sectores_limpios) if sectores_limpios else "TODOS LOS SECTORES"
+    registrar_auditoria(db, admin, "EDICIÓN ZONA GPS", f"Actualizó zona GPS '{nom_anterior}' -> '{nom}' ({datos.latitud}, {datos.longitud}) radio {datos.radio_metros}m | Sectores: {etq_sec}")
+    return {"mensaje": f"Zona GPS '{nom}' actualizada correctamente."}
 
 @app.put("/admin/zonas-gps/{zona_id}/estado")
 def cambiar_estado_zona_gps(zona_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
@@ -579,6 +637,18 @@ def editar_sector_admin(sector_id: int, datos: ItemCatalogoNuevo, db: Session = 
         raise HTTPException(status_code=400, detail="Ya existe otro sector con ese nombre.")
     nom_anterior = sector.nombre
     sector.nombre = nuevo_nom
+
+    # Actualizar en cascada el nombre del sector en equipos y zonas GPS
+    db.query(models.TerminalAutorizada).filter(
+        func.lower(models.TerminalAutorizada.sector_nombre) == nom_anterior.lower()
+    ).update({"sector_nombre": nuevo_nom}, synchronize_session=False)
+
+    for z in db.query(models.ZonaGPS).all():
+        sec_z = parsear_sectores_zona(getattr(z, "sectores_habilitados", None))
+        if any(s.lower() == nom_anterior.lower() for s in sec_z):
+            actualizados_z = [nuevo_nom if s.lower() == nom_anterior.lower() else s for s in sec_z]
+            z.sectores_habilitados = json.dumps(actualizados_z, ensure_ascii=False)
+
     db.commit()
     registrar_auditoria(db, user, "EDICIÓN SECTOR", f"Renombró sector '{nom_anterior}' a '{nuevo_nom}'")
     return {"mensaje": f"Sector actualizado a '{nuevo_nom}'."}
@@ -1185,7 +1255,7 @@ def obtener_historial_empleado(empleado_id: int, fecha_inicio: date, fecha_fin: 
     return {"empleado": emp.nombre_completo, "legajo": limpiar_solo_numeros(emp.legajo), "total_horas": f"{min_tot // 60}h {min_tot % 60}m", "detalle": detalle}
 
 # =====================================================================
-# KIOSCO POR DNI: VALIDACIÓN CONTRA BD (PC SIN GPS / CELULAR CON GPS OBLIGATORIO)
+# KIOSCO POR DNI: VALIDACIÓN CONTRA BD (PC SIN GPS / CELULAR CON GPS POR SECTOR)
 # =====================================================================
 @app.post("/kiosco/fichar")
 def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = Depends(get_db)):
@@ -1208,17 +1278,28 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
     tipo_accion = datos.tipo.lower().strip()
     etiqueta_origen = f"PC {terminal.nombre} (IP: {ip_actual})"
 
-    # VALIDACIÓN DE GPS EXCLUSIVA PARA CELULARES EN ENTRADA Y SALIDA
+    # VALIDACIÓN DE GPS EXCLUSIVA PARA CELULARES SEGÚN SU SECTOR
     if tipo_eq == "CELULAR" and tipo_accion in ["entrada", "salida"]:
         if datos.latitud is None or datos.longitud is None:
             raise HTTPException(status_code=400, detail="Este celular requiere GPS activo y permiso de ubicación para fichar.")
 
-        zonas = db.query(models.ZonaGPS).filter(models.ZonaGPS.activa == True).all()
-        if not zonas:
-            raise HTTPException(status_code=400, detail="No hay zonas GPS configuradas en el sistema. Consulte con el Administrador.")
+        sector_cel = (getattr(terminal, "sector_nombre", None) or "").strip()
+        zonas_activas = db.query(models.ZonaGPS).filter(models.ZonaGPS.activa == True).all()
+
+        zonas_permitidas = []
+        for z in zonas_activas:
+            sec_zona = parsear_sectores_zona(getattr(z, "sectores_habilitados", None))
+            if not sec_zona or sector_cel.lower() in [s.lower() for s in sec_zona]:
+                zonas_permitidas.append(z)
+
+        if not zonas_permitidas:
+            raise HTTPException(
+                status_code=400,
+                detail=f"El sector '{sector_cel}' no tiene coordenadas GPS habilitadas. Consulte con el Administrador."
+            )
 
         zona_cercana, menor_dist = None, None
-        for z in zonas:
+        for z in zonas_permitidas:
             d = calcular_distancia_metros(datos.latitud, datos.longitud, z.latitud, z.longitud)
             if menor_dist is None or d < menor_dist:
                 menor_dist, zona_cercana = d, z
@@ -1229,7 +1310,7 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
             dist_txt = int(round(menor_dist)) if menor_dist is not None else 0
             raise HTTPException(
                 status_code=400,
-                detail=f"Fuera de zona permitida: estás a {dist_txt} m de {zona_cercana.nombre} (máximo permitido: {zona_cercana.radio_metros} m)."
+                detail=f"Fuera de zona permitida para {sector_cel}: estás a {dist_txt} m de {zona_cercana.nombre} (máximo permitido: {zona_cercana.radio_metros} m)."
             )
 
     dni_limpio = limpiar_solo_numeros(datos.dni)
