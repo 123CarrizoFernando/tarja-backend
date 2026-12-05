@@ -9,12 +9,10 @@
     <link rel="apple-touch-icon" href="logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body { font-family: 'Inter', sans-serif; }
-    </style>
+    <style>body { font-family: 'Inter', sans-serif; }</style>
 </head>
 <body class="bg-slate-100 min-h-screen text-slate-800">
-    <!-- BARRA SUPERIOR INSTITUCIONAL -->
+    <!-- BARRA SUPERIOR -->
     <nav class="bg-gradient-to-r from-green-800 via-green-700 to-emerald-800 border-b-4 border-green-950 text-white px-6 py-3.5 shadow-lg flex flex-wrap justify-between items-center gap-4">
         <div class="flex items-center space-x-3.5">
             <img src="logo.png" onerror="this.onerror=null; this.src='https://tarja-api.onrender.com/logo.png';" alt="Logo Municipalidad" class="h-12 w-12 rounded-xl bg-white p-1 object-contain shadow-md">
@@ -24,119 +22,81 @@
             </div>
         </div>
         <div class="flex items-center space-x-3">
-            <button onclick="cambiarPestana('kiosco')" id="btn-tab-kiosco" class="bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition-all duration-150">
-                Terminal Empleados
-            </button>
-            <button onclick="cambiarPestana('rrhh')" id="btn-tab-rrhh" class="bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition-all duration-150">
-                Iniciar Sesión
-            </button>
-            <button onclick="cerrarSesionRRHH()" id="btn-nav-logout" class="hidden bg-red-700 hover:bg-red-800 text-white border border-red-400 px-5 py-2.5 rounded-lg font-bold text-sm shadow-lg transition-all duration-150">
-                Cerrar Sesión
-            </button>
+            <button onclick="cambiarPestana('kiosco')" id="btn-tab-kiosco" class="bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition">Terminal Empleados</button>
+            <button onclick="cambiarPestana('rrhh')" id="btn-tab-rrhh" class="bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition">Iniciar Sesión</button>
+            <button onclick="cerrarSesionRRHH()" id="btn-nav-logout" class="hidden bg-red-700 hover:bg-red-800 text-white border border-red-400 px-5 py-2.5 rounded-lg font-bold text-sm shadow-lg transition">Cerrar Sesión</button>
         </div>
     </nav>
 
-    <!-- VISTA 1: TERMINAL EMPLEADOS (PC AUTORIZADA / WI-FI MUNI / GPS CELULAR) -->
+    <!-- VISTA 1: TERMINAL EMPLEADOS -->
     <div id="vista-kiosco" class="max-w-lg mx-auto mt-8 mb-12 px-3">
-
-        <!-- PANTALLA DE BLOQUEO SI NO CUMPLE PC, WI-FI NI GPS -->
-        <div id="kiosco-bloqueado" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 border-t-8 border-t-red-700 text-center">
-            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-extrabold text-2xl">
-                !
+        <!-- CARTEL SECO SIN INSTRUCCIONES -->
+        <div id="kiosco-bloqueado" class="bg-white p-10 rounded-2xl shadow-xl border border-slate-200 border-t-8 border-t-red-700 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-extrabold text-3xl">✕</div>
+            <h2 class="text-2xl font-extrabold text-red-700 tracking-wide uppercase">NO HABILITADO PARA REGISTRAR</h2>
+            <div class="mt-6">
+                <button onclick="abrirModalActivarCodigo()" class="text-xs text-slate-400 hover:text-slate-600 underline">Activar con código</button>
             </div>
-            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-2">Acceso de Fichaje Restringido</h2>
-            <p id="mensaje-bloqueo-kiosco" class="text-slate-600 text-sm leading-relaxed mb-5">
-                Este dispositivo no está autorizado como PC municipal ni conectado a una red Wi-Fi oficial de la Municipalidad.
-            </p>
-
-            <!-- BOTÓN GPS PARA CELULARES CON DATOS MÓVILES -->
-            <div id="caja-validar-gps" class="mb-5">
-                <button onclick="validarUbicacionGPS()" id="btn-validar-gps" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 px-5 rounded-xl text-sm shadow-md transition">
-                    Validar Ubicación por GPS (Para Celulares)
-                </button>
-                <p id="estado-gps-kiosco" class="text-xs text-slate-500 mt-2"></p>
-            </div>
-
-            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 text-left space-y-1.5 mb-5">
-                <p class="font-bold text-slate-800">Formas habilitadas para fichar:</p>
-                <p>• Utilizando una <b>PC autorizada</b> de la Municipalidad.</p>
-                <p>• Desde su celular conectado al <b>Wi-Fi oficial</b> de la Municipalidad.</p>
-                <p>• Desde su celular con <b>4G/5G validando GPS</b> dentro del edificio municipal.</p>
-                <p id="info-ip-detectada" class="text-[11px] text-slate-400 pt-1 font-mono"></p>
-            </div>
-
-            <button onclick="verificarTerminalActual()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-5 py-2.5 rounded-lg text-xs transition">
-                Reintentar Verificación (Wi-Fi / PC)
-            </button>
         </div>
 
         <!-- TERMINAL HABILITADA -->
         <div id="kiosco-habilitado" class="hidden bg-white p-7 rounded-2xl shadow-xl border border-slate-200/80 border-t-4 border-t-green-700 text-center">
-            <div class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-2" id="badge-nombre-terminal">
-                TERMINAL AUTORIZADA
-            </div>
+            <div class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-2" id="badge-nombre-terminal">EQUIPO HABILITADO</div>
+            <div id="badge-gps-celular" class="hidden text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 mb-2">Modo Celular: se validará su ubicación GPS al marcar Entrada o Salida.</div>
             <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Terminal de Autogestión</h2>
             <p class="text-slate-500 text-sm mt-1 mb-4">Ingrese su DNI sin puntos y mire hacia la cámara para registrar su asistencia</p>
 
-            <div class="bg-slate-900 text-emerald-400 font-mono text-4xl font-bold py-3.5 rounded-xl mb-4 shadow-inner tracking-wider border border-slate-800" id="reloj-vivo">
-                00:00:00
-            </div>
+            <div class="bg-slate-900 text-emerald-400 font-mono text-4xl font-bold py-3.5 rounded-xl mb-4 shadow-inner tracking-wider border border-slate-800" id="reloj-vivo">00:00:00</div>
 
             <div class="relative mx-auto w-64 h-48 bg-slate-900 rounded-xl overflow-hidden border-2 border-green-700 shadow-md mb-3">
                 <video id="video-camara" autoplay playsinline muted class="w-full h-full object-cover"></video>
                 <canvas id="canvas-foto" width="320" height="240" class="hidden"></canvas>
-                <div id="estado-camara" class="absolute bottom-0 inset-x-0 bg-slate-950/80 text-white text-xs py-1.5 font-medium">
-                    Cámara activa para verificación de identidad
-                </div>
+                <div id="estado-camara" class="absolute bottom-0 inset-x-0 bg-slate-950/80 text-white text-xs py-1.5 font-medium">Cámara activa para verificación de identidad</div>
             </div>
 
-            <div id="aviso-foto-kiosco" class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
+            <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
                 Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.
             </div>
 
-            <input type="number" id="dni-kiosco" placeholder="N° de DNI" autofocus
-                class="w-full text-center text-3xl font-bold p-3.5 border-2 border-slate-300 rounded-xl mb-4 focus:border-green-700 focus:outline-none transition">
+            <input type="number" id="dni-kiosco" placeholder="N° de DNI" autofocus class="w-full text-center text-3xl font-bold p-3.5 border-2 border-slate-300 rounded-xl mb-4 focus:border-green-700 focus:outline-none transition">
 
             <div class="grid grid-cols-2 gap-3.5 mb-3.5">
-                <button onclick="registrarFichaje('entrada')" class="bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
-                    MARCAR ENTRADA
-                </button>
-                <button onclick="registrarFichaje('salida')" class="bg-amber-600 hover:bg-amber-700 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
-                    MARCAR SALIDA
-                </button>
+                <button onclick="registrarFichaje('entrada')" id="btn-marcar-entrada" class="bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">MARCAR ENTRADA</button>
+                <button onclick="registrarFichaje('salida')" id="btn-marcar-salida" class="bg-amber-600 hover:bg-amber-700 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">MARCAR SALIDA</button>
             </div>
 
-            <button onclick="registrarFichaje('consulta')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 rounded-xl text-sm shadow tracking-wide">
-                CONSULTAR MIS HORAS TRABAJADAS HOY Y EN EL MES
-            </button>
+            <button onclick="registrarFichaje('consulta')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 rounded-xl text-sm shadow tracking-wide">CONSULTAR MIS HORAS TRABAJADAS HOY Y EN EL MES</button>
         </div>
     </div>
 
-    <!-- MODAL DE CONFIRMACIÓN DE FICHAJE (15 SEGUNDOS + BOTÓN X) -->
+    <!-- MODAL ACTIVAR EQUIPO CON CÓDIGO DE 6 DÍGITOS -->
+    <div id="modal-activar-codigo" onclick="cerrarModalActivarCodigo()" class="fixed inset-0 bg-slate-950/75 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white p-6 rounded-2xl max-w-sm w-full shadow-2xl text-center" onclick="event.stopPropagation()">
+            <h4 class="font-extrabold text-lg text-slate-800 mb-1">Activar Equipo</h4>
+            <p class="text-xs text-slate-500 mb-4">Ingrese el código de 6 dígitos provisto por el Administrador.</p>
+            <input type="number" id="input-codigo-activacion" placeholder="Ej: 482910" class="w-full text-center text-2xl font-mono font-bold p-3 border-2 border-slate-300 rounded-xl mb-3 focus:border-green-700 focus:outline-none">
+            <div id="error-codigo-activacion" class="text-red-600 text-xs font-bold mb-3 hidden"></div>
+            <div class="flex gap-2">
+                <button onclick="cerrarModalActivarCodigo()" class="w-1/2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold py-2.5 rounded-lg text-xs">Cancelar</button>
+                <button onclick="enviarCodigoActivacion()" class="w-1/2 bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 rounded-lg text-xs shadow">Activar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CONFIRMACIÓN KIOSCO (15 SEGUNDOS + BOTÓN X) -->
     <div id="modal-kiosco" onclick="cerrarModalKiosco()" class="fixed inset-0 bg-slate-950/75 hidden items-center justify-center z-50 p-4">
         <div id="caja-modal-kiosco" class="relative bg-white rounded-2xl max-w-lg w-full p-7 shadow-2xl border-t-8 border-emerald-600 text-center" onclick="event.stopPropagation()">
-            <button onclick="cerrarModalKiosco()" aria-label="Cerrar"
-                class="absolute top-3.5 right-3.5 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 font-extrabold text-xl flex items-center justify-center transition">
-                ✕
-            </button>
-
+            <button onclick="cerrarModalKiosco()" aria-label="Cerrar" class="absolute top-3.5 right-3.5 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 font-extrabold text-xl flex items-center justify-center transition">✕</button>
             <div id="contenido-modal-kiosco" class="mt-2"></div>
-
             <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span id="contador-modal-kiosco" class="text-xs font-semibold text-slate-500">
-                    Esta ventana se cerrará automáticamente en 15 segundos
-                </span>
-                <button onclick="cerrarModalKiosco()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow transition">
-                    Cerrar
-                </button>
+                <span id="contador-modal-kiosco" class="text-xs font-semibold text-slate-500">Esta ventana se cerrará automáticamente en 15 segundos</span>
+                <button onclick="cerrarModalKiosco()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow transition">Cerrar</button>
             </div>
         </div>
     </div>
 
     <!-- VISTA 2: PANEL ADMINISTRATIVO -->
     <div id="vista-rrhh" class="max-w-6xl mx-auto mt-8 px-4 hidden pb-16">
-        
-        <!-- LOGIN -->
         <div id="caja-login-rrhh" class="max-w-md mx-auto bg-white p-8 rounded-2xl shadow-xl border border-slate-200 border-t-4 border-t-green-700">
             <div class="text-center mb-6">
                 <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">ACCESO AL SISTEMA</h2>
@@ -152,82 +112,49 @@
                     <input type="password" id="pass-rrhh" class="w-full p-3 border border-slate-300 rounded-xl focus:border-green-700 focus:outline-none" placeholder="••••••••">
                 </div>
                 <div id="error-login" class="text-red-600 text-sm font-semibold hidden"></div>
-                <button onclick="iniciarSesionRRHH()" class="w-full bg-green-700 hover:bg-green-800 transition text-white font-bold py-3.5 rounded-xl shadow-md">
-                    INGRESAR AL PANEL
-                </button>
+                <button onclick="iniciarSesionRRHH()" class="w-full bg-green-700 hover:bg-green-800 transition text-white font-bold py-3.5 rounded-xl shadow-md">INGRESAR AL PANEL</button>
             </div>
         </div>
 
-        <!-- PANEL DESBLOQUEADO -->
         <div id="panel-descargas-rrhh" class="space-y-6 hidden">
-            
-            <!-- CABECERA CON PESTAÑAS DINÁMICAS -->
             <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-green-700 flex flex-wrap justify-between items-center gap-4">
                 <div>
                     <span id="badge-rol" class="bg-green-100 text-green-800 text-xs font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">OPERADOR ACTIVO</span>
                     <h2 class="text-2xl font-extrabold text-slate-800 mt-1 tracking-tight">Panel de Gestión Municipal</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="cambiarSubPestanaAdmin('reportes')" id="btn-sub-reportes" class="bg-slate-800 text-white font-semibold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">
-                        1. Reportes y Licencias
-                    </button>
-                    <button onclick="cambiarSubPestanaAdmin('personal')" id="btn-sub-personal" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        2. Padrón y Carga Masiva
-                    </button>
-                    <button onclick="cambiarSubPestanaAdmin('catalogos')" id="btn-sub-catalogos" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        3. Secretarías y Feriados
-                    </button>
-                    <button onclick="cambiarSubPestanaAdmin('usuarios')" id="btn-sub-usuarios" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        4. Usuarios y Claves
-                    </button>
-                    <button onclick="cambiarSubPestanaAdmin('auditoria')" id="btn-sub-auditoria" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        5. Auditoría Total
-                    </button>
-                    <button onclick="cambiarSubPestanaAdmin('terminales')" id="btn-sub-terminales" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
-                        6. PCs, Wi-Fi y GPS
-                    </button>
-                    <button onclick="cerrarSesionRRHH()" class="bg-red-700 hover:bg-red-800 text-white font-bold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">
-                        Cerrar Sesión
-                    </button>
+                    <button onclick="cambiarSubPestanaAdmin('reportes')" id="btn-sub-reportes" class="bg-slate-800 text-white font-semibold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">1. Reportes y Licencias</button>
+                    <button onclick="cambiarSubPestanaAdmin('personal')" id="btn-sub-personal" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">2. Padrón y Carga Masiva</button>
+                    <button onclick="cambiarSubPestanaAdmin('catalogos')" id="btn-sub-catalogos" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">3. Secretarías y Feriados</button>
+                    <button onclick="cambiarSubPestanaAdmin('usuarios')" id="btn-sub-usuarios" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">4. Usuarios y Claves</button>
+                    <button onclick="cambiarSubPestanaAdmin('auditoria')" id="btn-sub-auditoria" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">5. Auditoría Total</button>
+                    <button onclick="cambiarSubPestanaAdmin('terminales')" id="btn-sub-terminales" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">6. Equipos y GPS</button>
+                    <button onclick="cerrarSesionRRHH()" class="bg-red-700 hover:bg-red-800 text-white font-bold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">Cerrar Sesión</button>
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 1: REPORTES, EXCEL Y CORRECCIÓN DE OLVIDO DE SALIDA / LICENCIAS -->
+            <!-- SUB-PESTAÑA 1: REPORTES -->
             <div id="subvista-reportes" class="space-y-6">
-                
-                <!-- SECCIÓN A: REPORTES POR RANGO DE DÍAS SELECCIONADOS -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex flex-wrap justify-between items-center gap-3 mb-5 border-b border-slate-100 pb-4">
                         <div>
                             <h3 class="text-lg font-extrabold text-slate-800">1. Consultas y Reportes por Rango de Días</h3>
                             <p class="text-xs text-slate-500">Seleccione las fechas de inicio y fin para ver asistencias en pantalla, descargar el PDF o exportar los días seleccionados a Excel.</p>
                         </div>
-                        <button onclick="abrirModalAsistenciaManual('', '', 'Licencia', '', '')" id="btn-abrir-licencia" class="hidden bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2.5 rounded-lg text-xs shadow-sm transition">
-                            Cargar Licencia / Falta / Corregir Horario por DNI
-                        </button>
+                        <button onclick="abrirModalAsistenciaManual('', '', 'Licencia', '', '')" id="btn-abrir-licencia" class="hidden bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2.5 rounded-lg text-xs shadow-sm transition">Cargar Licencia / Falta / Corregir Horario por DNI</button>
                     </div>
-                    
+
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-                        <button onclick="seleccionarPeriodo('dia')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">
-                            Día de Hoy
-                        </button>
-                        <button onclick="seleccionarPeriodo('semana')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">
-                            Últimos 7 Días
-                        </button>
-                        <button onclick="seleccionarPeriodo('mes_actual')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">
-                            Mes Actual en Curso
-                        </button>
-                        <button onclick="seleccionarPeriodo('mes_anterior')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">
-                            Mes Anterior Completo
-                        </button>
+                        <button onclick="seleccionarPeriodo('dia')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">Día de Hoy</button>
+                        <button onclick="seleccionarPeriodo('semana')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">Últimos 7 Días</button>
+                        <button onclick="seleccionarPeriodo('mes_actual')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">Mes Actual en Curso</button>
+                        <button onclick="seleccionarPeriodo('mes_anterior')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">Mes Anterior Completo</button>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Sector Municipal</label>
-                            <select id="filtro-sector" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-semibold text-sm">
-                                <option value="">Todos los sectores</option>
-                            </select>
+                            <select id="filtro-sector" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-semibold text-sm"><option value="">Todos los sectores</option></select>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Buscar Agente (DNI)</label>
@@ -244,15 +171,9 @@
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <button onclick="verTablaEnVivo()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition tracking-wide">
-                            Ver en Pantalla (Días Seleccionados)
-                        </button>
-                        <button onclick="descargarPDFAdmin()" class="bg-rose-700 hover:bg-rose-800 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition tracking-wide">
-                            Descargar PDF (Por Sectores)
-                        </button>
-                        <button onclick="descargarExcelDiario()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition tracking-wide">
-                            Exportar Datos de Días Seleccionados (Excel)
-                        </button>
+                        <button onclick="verTablaEnVivo()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition">Ver en Pantalla (Días Seleccionados)</button>
+                        <button onclick="descargarPDFAdmin()" class="bg-rose-700 hover:bg-rose-800 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition">Descargar PDF (Por Sectores)</button>
+                        <button onclick="descargarExcelDiario()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition">Exportar Datos de Días Seleccionados (Excel)</button>
                     </div>
 
                     <div id="contenedor-tabla-vivo" class="mt-6 hidden">
@@ -260,14 +181,9 @@
                             <table class="w-full text-left border-collapse text-sm">
                                 <thead class="bg-slate-800 text-white text-xs uppercase">
                                     <tr>
-                                        <th class="p-3.5">Fecha</th>
-                                        <th class="p-3.5">DNI / CUIL</th>
-                                        <th class="p-3.5">Agente Municipal</th>
-                                        <th class="p-3.5">Sector</th>
-                                        <th class="p-3.5">Entrada / Salida (6hs)</th>
-                                        <th class="p-3.5">Salida Real</th>
-                                        <th class="p-3.5">Horas / Estado</th>
-                                        <th class="p-3.5 text-center">Auditoría y Corrección</th>
+                                        <th class="p-3.5">Fecha</th><th class="p-3.5">DNI / CUIL</th><th class="p-3.5">Agente Municipal</th>
+                                        <th class="p-3.5">Sector</th><th class="p-3.5">Entrada / Salida (6hs)</th><th class="p-3.5">Salida Real</th>
+                                        <th class="p-3.5">Horas / Estado</th><th class="p-3.5 text-center">Auditoría y Corrección</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-vivo" class="divide-y divide-slate-200"></tbody>
@@ -276,112 +192,60 @@
                     </div>
                 </div>
 
-                <!-- SECCIÓN B SEPARADA: EXPORTACIÓN MENSUAL CON SELECTOR DE MES Y AÑO EXPLÍCITO -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-blue-800">
                     <div class="mb-4">
                         <h3 class="text-lg font-extrabold text-slate-800">2. Cierre y Exportación Mensual Completa (Cálculo de Horas del Mes)</h3>
-                        <p class="text-xs text-slate-500">Seleccione exactamente el Mes y el Año que desea liquidar. Genera la planilla general con las Horas Hábiles del Mes, Horas Trabajadas, Horas Descontadas y Total de Horas a Pagar con fórmulas automáticas.</p>
+                        <p class="text-xs text-slate-500">Seleccione el Mes y el Año. Genera la planilla con Horas Hábiles del Mes, Trabajadas, Descontadas, Adicionales y Total a Pagar con fórmulas automáticas.</p>
                     </div>
-
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-200">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Seleccionar Mes</label>
                             <select id="mes-liquidacion" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-semibold text-sm">
-                                <option value="01">01 - Enero</option>
-                                <option value="02">02 - Febrero</option>
-                                <option value="03">03 - Marzo</option>
-                                <option value="04">04 - Abril</option>
-                                <option value="05">05 - Mayo</option>
-                                <option value="06">06 - Junio</option>
-                                <option value="07">07 - Julio</option>
-                                <option value="08">08 - Agosto</option>
-                                <option value="09">09 - Septiembre</option>
-                                <option value="10">10 - Octubre</option>
-                                <option value="11">11 - Noviembre</option>
-                                <option value="12">12 - Diciembre</option>
+                                <option value="01">01 - Enero</option><option value="02">02 - Febrero</option><option value="03">03 - Marzo</option><option value="04">04 - Abril</option>
+                                <option value="05">05 - Mayo</option><option value="06">06 - Junio</option><option value="07">07 - Julio</option><option value="08">08 - Agosto</option>
+                                <option value="09">09 - Septiembre</option><option value="10">10 - Octubre</option><option value="11">11 - Noviembre</option><option value="12">12 - Diciembre</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Seleccionar Año</label>
                             <select id="anio-liquidacion" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-semibold text-sm">
-                                <option value="2025">2025</option>
-                                <option value="2026" selected>2026</option>
-                                <option value="2027">2027</option>
-                                <option value="2028">2028</option>
+                                <option value="2025">2025</option><option value="2026" selected>2026</option><option value="2027">2027</option><option value="2028">2028</option>
                             </select>
                         </div>
                         <div class="md:col-span-2">
-                            <button onclick="descargarExcelMensual()" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-semibold py-3 px-5 rounded-lg shadow-sm text-sm transition tracking-wide">
-                                Exportar Mensual (Excel)
-                            </button>
+                            <button onclick="descargarExcelMensual()" class="w-full bg-blue-800 hover:bg-blue-900 text-white font-semibold py-3 px-5 rounded-lg shadow-sm text-sm transition">Exportar Mensual (Excel)</button>
                         </div>
                     </div>
                 </div>
-
             </div>
 
-            <!-- SUB-PESTAÑA 2: PADRÓN Y CARGA MASIVA -->
+            <!-- SUB-PESTAÑA 2: PADRÓN -->
             <div id="subvista-personal" class="space-y-6 hidden">
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
                     <h3 class="text-xl font-extrabold text-slate-800 mb-1">1. Alta y Edición Individual del Padrón</h3>
-                    <p class="text-slate-500 text-sm mb-4">Cargue o modifique agentes asignando su DNI, CUIL sin guiones, Secretaría, Sector y Función.</p>
-
+                    <p class="text-slate-500 text-sm mb-4">Cargue o modifique agentes asignando DNI, CUIL sin guiones, Secretaría, Sector y Función.</p>
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-6">
                         <input type="hidden" id="emp-id-edit">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">APELLIDO Y NOMBRE</label>
-                            <input type="text" id="emp-nombre" placeholder="Ej: CARRIZO FERNANDO" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">NÚMERO DE DNI (SOLO NÚMEROS)</label>
-                            <input type="number" id="emp-dni" placeholder="Ej: 41488846" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">CUIL (SOLO NÚMEROS)</label>
-                            <input type="number" id="emp-legajo" placeholder="Ej: 20414888462" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">SECTOR</label>
-                            <select id="emp-sector" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">SECRETARÍA</label>
-                            <select id="emp-secretaria" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-600 mb-1">FUNCIÓN</label>
-                            <select id="emp-funcion" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select>
-                        </div>
-                        <div id="caja-motivo-emp" class="md:col-span-2 hidden">
-                            <label class="block text-xs font-bold text-amber-800 mb-1">MOTIVO DE LA MODIFICACIÓN (AUDITORÍA)</label>
-                            <input type="text" id="emp-comentario" placeholder="Explique brevemente por qué modifica a este agente..." class="w-full p-2.5 border-2 border-amber-400 rounded-lg bg-amber-50 text-sm">
-                        </div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">APELLIDO Y NOMBRE</label><input type="text" id="emp-nombre" placeholder="Ej: CARRIZO FERNANDO" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">NÚMERO DE DNI</label><input type="number" id="emp-dni" placeholder="Ej: 41488846" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">CUIL (SOLO NÚMEROS)</label><input type="number" id="emp-legajo" placeholder="Ej: 20414888462" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">SECTOR</label><select id="emp-sector" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">SECRETARÍA</label><select id="emp-secretaria" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select></div>
+                        <div><label class="block text-xs font-bold text-slate-600 mb-1">FUNCIÓN</label><select id="emp-funcion" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm font-medium"></select></div>
+                        <div id="caja-motivo-emp" class="md:col-span-2 hidden"><label class="block text-xs font-bold text-amber-800 mb-1">MOTIVO DE LA MODIFICACIÓN (AUDITORÍA)</label><input type="text" id="emp-comentario" placeholder="Explique brevemente por qué modifica a este agente..." class="w-full p-2.5 border-2 border-amber-400 rounded-lg bg-amber-50 text-sm"></div>
                         <div class="md:col-span-2 flex items-end gap-2">
-                            <button onclick="guardarEmpleadoWeb()" id="btn-guardar-emp" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 px-4 rounded-lg shadow-sm text-sm transition">
-                                Guardar Agente en Padrón
-                            </button>
-                            <button onclick="cancelarEdicionEmpleado()" id="btn-cancelar-emp" class="hidden bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-2.5 px-4 rounded-lg text-sm">
-                                Cancelar
-                            </button>
+                            <button onclick="guardarEmpleadoWeb()" id="btn-guardar-emp" class="w-full bg-green-700 hover:bg-green-800 text-white font-bold py-2.5 px-4 rounded-lg shadow-sm text-sm transition">Guardar Agente en Padrón</button>
+                            <button onclick="cancelarEdicionEmpleado()" id="btn-cancelar-emp" class="hidden bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-2.5 px-4 rounded-lg text-sm">Cancelar</button>
                         </div>
                     </div>
-
                     <div class="flex justify-between items-center mb-3">
                         <input type="text" id="buscar-emp-web" oninput="filtrarEmpleadosWeb()" placeholder="Buscar agente por DNI, Apellido, CUIL o Sector..." class="w-full md:w-1/2 p-2.5 border border-slate-300 rounded-xl text-sm">
                         <span id="contador-empleados" class="text-xs font-bold text-slate-600"></span>
                     </div>
-
                     <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-96">
                         <table class="w-full text-left border-collapse text-sm">
                             <thead class="bg-slate-100 text-slate-700 sticky top-0 text-xs uppercase">
-                                <tr>
-                                    <th class="p-3">DNI</th>
-                                    <th class="p-3">CUIL</th>
-                                    <th class="p-3">Apellido y Nombre</th>
-                                    <th class="p-3">Secretaría / Sector</th>
-                                    <th class="p-3">Función</th>
-                                    <th class="p-3 text-center">Acción</th>
-                                </tr>
+                                <tr><th class="p-3">DNI</th><th class="p-3">CUIL</th><th class="p-3">Apellido y Nombre</th><th class="p-3">Secretaría / Sector</th><th class="p-3">Función</th><th class="p-3 text-center">Acción</th></tr>
                             </thead>
                             <tbody id="tbody-empleados" class="divide-y divide-slate-200"></tbody>
                         </table>
@@ -390,307 +254,176 @@
 
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-blue-700">
                     <h3 class="text-lg font-extrabold text-slate-800 mb-1">2. Importación Masiva del Padrón Municipal (Excel / CSV)</h3>
-                    <p class="text-slate-500 text-xs mb-3">
-                        Suba un archivo <b>.CSV</b> o pegue las filas desde Excel con las columnas en este orden:<br>
-                        <code class="bg-slate-100 text-blue-800 px-2 py-0.5 rounded font-bold">CUIL ; DNI ; NOMBRE COMPLETO ; SECRETARIA ; SECTOR ; FUNCION</code>
-                    </p>
-                    <div class="mb-3">
-                        <input type="file" id="archivo-csv-masivo" accept=".csv,.txt" onchange="leerArchivoCSV(event)" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
-                    </div>
-                    <textarea id="texto-csv-masivo" rows="4" placeholder="20414888462;41488846;CARRIZO FERNANDO;GOBIERNO;SISTEMA VIRTUAL FORMACION A DISTANCIA;ADMINISTRATIVA" class="w-full p-3 border border-slate-300 rounded-xl font-mono text-xs mb-3"></textarea>
-                    <button onclick="ejecutarImportacionMasiva()" class="bg-blue-800 hover:bg-blue-900 text-white font-semibold py-2.5 px-6 rounded-lg text-sm shadow">
-                        Procesar e Importar Padrón Completo
-                    </button>
+                    <p class="text-slate-500 text-xs mb-3">Orden de columnas: <code class="bg-slate-100 text-blue-800 px-2 py-0.5 rounded font-bold">CUIL ; DNI ; NOMBRE COMPLETO ; SECRETARIA ; SECTOR ; FUNCION</code></p>
+                    <div class="mb-3"><input type="file" id="archivo-csv-masivo" accept=".csv,.txt" onchange="leerArchivoCSV(event)" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"></div>
+                    <textarea id="texto-csv-masivo" rows="4" placeholder="20414888462;41488846;CARRIZO FERNANDO;GOBIERNO;SISTEMAS;ADMINISTRATIVA" class="w-full p-3 border border-slate-300 rounded-xl font-mono text-xs mb-3"></textarea>
+                    <button onclick="ejecutarImportacionMasiva()" class="bg-blue-800 hover:bg-blue-900 text-white font-semibold py-2.5 px-6 rounded-lg text-sm shadow">Procesar e Importar Padrón Completo</button>
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 3: SECRETARÍAS, SECTORES, FUNCIONES Y FERIADOS MUNICIPALES -->
+            <!-- SUB-PESTAÑA 3: CATÁLOGOS Y FERIADOS -->
             <div id="subvista-catalogos" class="space-y-6 hidden">
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                         <h4 class="font-extrabold text-slate-800 mb-2">Secretarías</h4>
-                        <div class="flex gap-2 mb-3">
-                            <input type="text" id="nueva-secretaria" placeholder="Ej: HACIENDA" class="w-full p-2 border rounded-lg text-sm">
-                            <button onclick="crearItemCatalogo('secretarias', 'nueva-secretaria')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button>
-                        </div>
+                        <div class="flex gap-2 mb-3"><input type="text" id="nueva-secretaria" placeholder="Ej: HACIENDA" class="w-full p-2 border rounded-lg text-sm"><button onclick="crearItemCatalogo('secretarias', 'nueva-secretaria')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button></div>
                         <ul id="lista-secretarias" class="text-xs space-y-1.5 max-h-52 overflow-y-auto divide-y"></ul>
                     </div>
-
                     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                         <h4 class="font-extrabold text-slate-800 mb-2">Sectores / Áreas</h4>
-                        <div class="flex gap-2 mb-3">
-                            <input type="text" id="nuevo-sector" placeholder="Ej: Tránsito" class="w-full p-2 border rounded-lg text-sm">
-                            <button onclick="crearItemCatalogo('sectores', 'nuevo-sector')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button>
-                        </div>
+                        <div class="flex gap-2 mb-3"><input type="text" id="nuevo-sector" placeholder="Ej: Tránsito" class="w-full p-2 border rounded-lg text-sm"><button onclick="crearItemCatalogo('sectores', 'nuevo-sector')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button></div>
                         <ul id="lista-sectores" class="text-xs space-y-1.5 max-h-52 overflow-y-auto divide-y"></ul>
                     </div>
-
                     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
                         <h4 class="font-extrabold text-slate-800 mb-2">Funciones</h4>
-                        <div class="flex gap-2 mb-3">
-                            <input type="text" id="nueva-funcion" placeholder="Ej: OPERATIVA" class="w-full p-2 border rounded-lg text-sm">
-                            <button onclick="crearItemCatalogo('funciones', 'nueva-funcion')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button>
-                        </div>
+                        <div class="flex gap-2 mb-3"><input type="text" id="nueva-funcion" placeholder="Ej: OPERATIVA" class="w-full p-2 border rounded-lg text-sm"><button onclick="crearItemCatalogo('funciones', 'nueva-funcion')" class="bg-green-700 text-white font-bold px-3.5 rounded-lg text-sm">Agregar</button></div>
                         <ul id="lista-funciones" class="text-xs space-y-1.5 max-h-52 overflow-y-auto divide-y"></ul>
                     </div>
                 </div>
-
-                <!-- GESTIÓN DE FERIADOS Y ASUETOS -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-amber-600">
                     <h3 class="text-lg font-extrabold text-slate-800 mb-1">Calendario de Feriados y Asuetos Municipales</h3>
-                    <p class="text-slate-500 text-xs mb-4">Los días declarados aquí como Feriado o Asueto se descuentan automáticamente de los días hábiles del mes en la exportación mensual.</p>
-
+                    <p class="text-slate-500 text-xs mb-4">Se descuentan automáticamente de los días hábiles del mes en la exportación mensual.</p>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-amber-50/70 p-4 rounded-xl border border-amber-200 mb-4">
                         <input type="date" id="feriado-fecha" class="p-2.5 border rounded-lg bg-white text-sm">
                         <input type="text" id="feriado-desc" placeholder="Motivo (Ej: Día del Empleado Municipal)" class="p-2.5 border rounded-lg bg-white text-sm">
-                        <button onclick="agregarFeriadoWeb()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow">
-                            Declarar Feriado / Asueto
-                        </button>
+                        <button onclick="agregarFeriadoWeb()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow">Declarar Feriado / Asueto</button>
                     </div>
-
                     <div class="overflow-x-auto border rounded-xl max-h-60">
                         <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-100 text-xs uppercase">
-                                <tr>
-                                    <th class="p-3">Fecha</th>
-                                    <th class="p-3">Descripción del Feriado / Asueto</th>
-                                    <th class="p-3 text-center">Acción</th>
-                                </tr>
-                            </thead>
+                            <thead class="bg-slate-100 text-xs uppercase"><tr><th class="p-3">Fecha</th><th class="p-3">Descripción</th><th class="p-3 text-center">Acción</th></tr></thead>
                             <tbody id="tbody-feriados" class="divide-y"></tbody>
                         </table>
                     </div>
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 4: GESTIÓN DE USUARIOS, CAMBIO DE CONTRASEÑA Y BLOQUEO -->
+            <!-- SUB-PESTAÑA 4: USUARIOS -->
             <div id="subvista-usuarios" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
                 <h3 class="text-lg font-extrabold text-slate-800 mb-1">Gestión de Usuarios, Contraseñas y Bloqueos (Exclusivo Admin Total)</h3>
-                <p class="text-slate-500 text-xs mb-4">Cree cuentas para el personal, blanquee contraseñas olvidadas o bloquee el acceso de un usuario.</p>
-
+                <p class="text-slate-500 text-xs mb-4">Cree cuentas para el personal, blanquee contraseñas olvidadas o bloquee accesos.</p>
                 <div class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5">
-                    <input type="text" id="op-nombre" placeholder="Nombre y Apellido (Ej: Ana Gómez)" class="p-2.5 border rounded-lg bg-white text-sm">
-                    <input type="text" id="op-usuario" placeholder="Usuario Login (Ej: agomez)" class="p-2.5 border rounded-lg bg-white text-sm">
+                    <input type="text" id="op-nombre" placeholder="Nombre y Apellido" class="p-2.5 border rounded-lg bg-white text-sm">
+                    <input type="text" id="op-usuario" placeholder="Usuario Login" class="p-2.5 border rounded-lg bg-white text-sm">
                     <input type="password" id="op-pass" placeholder="Contraseña" class="p-2.5 border rounded-lg bg-white text-sm">
                     <select id="op-rol" onchange="toggleSectorOperador()" class="p-2.5 border rounded-lg bg-white text-sm font-semibold">
-                        <option value="reportes">1. SOLO REPORTES (PDF, Excel y Asistencias)</option>
-                        <option value="carga">2. CARGA Y REPORTES (Padrón, Secretarías y Reportes)</option>
-                        <option value="admin">3. ADMINISTRADOR TOTAL (Auditoría + Sistema Completo)</option>
-                        <option value="encargado">4. ENCARGADO DE SECTOR (App Celular)</option>
+                        <option value="reportes">1. SOLO REPORTES</option>
+                        <option value="carga">2. CARGA Y REPORTES</option>
+                        <option value="admin">3. ADMINISTRADOR TOTAL</option>
+                        <option value="encargado">4. ENCARGADO DE SECTOR (App)</option>
                     </select>
                     <select id="op-sector" class="p-2.5 border rounded-lg bg-white text-sm hidden"></select>
-                    <button onclick="crearOperadorWeb()" class="md:col-span-5 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-lg text-sm shadow">
-                        Crear Cuenta de Usuario
-                    </button>
+                    <button onclick="crearOperadorWeb()" class="md:col-span-5 bg-slate-800 hover:bg-slate-900 text-white font-bold py-2.5 rounded-lg text-sm shadow">Crear Cuenta de Usuario</button>
                 </div>
-
                 <div class="overflow-x-auto border rounded-xl">
                     <table class="w-full text-left text-sm">
-                        <thead class="bg-slate-100 text-xs uppercase">
-                            <tr>
-                                <th class="p-3">Nombre y Apellido</th>
-                                <th class="p-3">Usuario</th>
-                                <th class="p-3">Nivel de Permiso</th>
-                                <th class="p-3">Sector</th>
-                                <th class="p-3">Estado</th>
-                                <th class="p-3 text-center">Seguridad (Clave / Bloqueo)</th>
-                            </tr>
-                        </thead>
+                        <thead class="bg-slate-100 text-xs uppercase"><tr><th class="p-3">Nombre</th><th class="p-3">Usuario</th><th class="p-3">Permiso</th><th class="p-3">Sector</th><th class="p-3">Estado</th><th class="p-3 text-center">Seguridad</th></tr></thead>
                         <tbody id="tbody-operadores" class="divide-y"></tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 5: HISTORIAL DE AUDITORÍA -->
+            <!-- SUB-PESTAÑA 5: AUDITORÍA -->
             <div id="subvista-auditoria" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
                 <div class="flex justify-between items-center mb-4">
                     <div>
                         <h3 class="text-xl font-extrabold text-slate-800">Registro de Auditoría del Sistema</h3>
-                        <p class="text-slate-500 text-xs">Historial de quién realizó cada alta, modificación de horario, licencia, feriado, acceso o bloqueo de usuario.</p>
+                        <p class="text-slate-500 text-xs">Historial completo de acciones y motivos declarados.</p>
                     </div>
                     <button onclick="cargarAuditoriaWeb()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">Actualizar</button>
                 </div>
-
                 <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[500px]">
                     <table class="w-full text-left border-collapse text-xs">
-                        <thead class="bg-slate-800 text-white uppercase sticky top-0">
-                            <tr>
-                                <th class="p-3">Fecha y Hora</th>
-                                <th class="p-3">Operador (Nombre y Usuario)</th>
-                                <th class="p-3">Acción</th>
-                                <th class="p-3">Detalle y Motivo Declarado</th>
-                            </tr>
-                        </thead>
+                        <thead class="bg-slate-800 text-white uppercase sticky top-0"><tr><th class="p-3">Fecha y Hora</th><th class="p-3">Operador</th><th class="p-3">Acción</th><th class="p-3">Detalle y Motivo</th></tr></thead>
                         <tbody id="tbody-auditoria" class="divide-y divide-slate-200"></tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- SUB-PESTAÑA 6: CONTROL DE ACCESOS (PCs AUTORIZADAS, WI-FI POR IP Y ZONAS GPS) -->
+            <!-- SUB-PESTAÑA 6: EQUIPOS POR CÓDIGO DE 1 USO + ZONAS GPS (SOLO CELULARES) -->
             <div id="subvista-terminales" class="space-y-6 hidden">
-
-                <!-- BLOQUE A: PCs AUTORIZADAS (LLAVE POR PC) -->
+                <!-- BLOQUE 1: EQUIPOS -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-700">
-                    <h3 class="text-lg font-extrabold text-slate-800 mb-1">1. PCs Autorizadas como Terminales Fijas (Llave por Navegador)</h3>
-                    <p class="text-slate-500 text-xs mb-4">Autorice computadoras físicas de oficinas municipales para que siempre puedan fichar sin depender de la IP ni del GPS.</p>
-
-                    <div id="estado-pc-actual" class="p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-slate-50 border-slate-200">
+                    <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
                         <div>
-                            <span class="text-xs font-bold uppercase text-slate-500 block">Estado actual de este equipo</span>
-                            <span id="texto-estado-pc-actual" class="font-extrabold text-sm text-slate-800">Verificando...</span>
+                            <h3 class="text-lg font-extrabold text-slate-800">1. Equipos Habilitados (PCs y 1 Celular por Sector)</h3>
+                            <p class="text-slate-500 text-xs">Genere un código de 6 dígitos de un solo uso y páselo al encargado del sector. Inmune a cortes de luz y cambios de IP.</p>
                         </div>
-                        <button onclick="quitarLlaveLocal()" id="btn-quitar-llave-local" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3.5 py-2 rounded-lg text-xs">
-                            Desvincular llave de este navegador
-                        </button>
+                        <button onclick="quitarLlaveLocal()" id="btn-quitar-llave-local" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3 py-1.5 rounded-lg text-xs">Desvincular llave local de esta PC</button>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 mb-4">
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nombre / Ubicación de esta PC</label>
-                            <input type="text" id="nueva-terminal-nombre" placeholder="Ej: PC HALL CENTRAL / PC MESA DE ENTRADA" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 mb-4">
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Tipo de Equipo</label>
+                            <select id="nueva-terminal-tipo" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white font-semibold text-sm">
+                                <option value="PC">PC de Oficina (Sin GPS)</option>
+                                <option value="CELULAR">Celular de Sector (GPS Obligatorio)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Sector</label>
+                            <select id="nueva-terminal-sector" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm"><option value="General">General (Solo para PC)</option></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nombre / Ubicación</label>
+                            <input type="text" id="nueva-terminal-nombre" placeholder="Ej: PC MESA ENTRADA / CEL OBRAS" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm">
                         </div>
                         <div class="flex items-end">
-                            <button onclick="autorizarEstaPC()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
-                                Autorizar ESTA PC
-                            </button>
+                            <button onclick="crearEquipoConCodigo()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">Generar Código (1 Uso)</button>
                         </div>
+                    </div>
+
+                    <div id="banner-codigo-generado" class="hidden mb-4 p-4 rounded-xl bg-blue-50 border-2 border-blue-300 flex flex-wrap justify-between items-center gap-3">
+                        <div id="texto-codigo-generado" class="text-sm text-blue-950 font-semibold"></div>
+                        <button onclick="copiarUltimoCodigo()" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-4 py-2 rounded-lg text-xs">Copiar Código</button>
                     </div>
 
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-left text-sm">
                             <thead class="bg-slate-100 text-xs uppercase">
-                                <tr>
-                                    <th class="p-3">Nombre de la Terminal</th>
-                                    <th class="p-3">Autorizada el</th>
-                                    <th class="p-3">Último Fichaje</th>
-                                    <th class="p-3">Estado</th>
-                                    <th class="p-3 text-center">Control Remoto</th>
-                                </tr>
+                                <tr><th class="p-3">Equipo / Tipo</th><th class="p-3">Sector</th><th class="p-3">Activación / Código</th><th class="p-3">IP (Informativa)</th><th class="p-3">Último Fichaje</th><th class="p-3 text-center">Control</th></tr>
                             </thead>
                             <tbody id="tbody-terminales" class="divide-y"></tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- BLOQUE B: REDES WI-FI MUNICIPALES (IP PÚBLICA) -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-blue-700">
-                    <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-                        <div>
-                            <h3 class="text-lg font-extrabold text-slate-800">2. Redes Wi-Fi Municipales Autorizadas (Para Celulares en el Edificio)</h3>
-                            <p class="text-slate-500 text-xs">Todo empleado que se conecte con su celular al Wi-Fi cuya IP pública esté cargada aquí podrá fichar con foto obligatoria.</p>
-                        </div>
-                        <div class="flex items-center gap-2 bg-blue-50 border border-blue-200 px-3 py-2 rounded-lg">
-                            <span class="text-xs text-slate-600">IP actual detectada: <b id="ip-actual-admin" class="font-mono text-blue-900">...</b></span>
-                            <button onclick="usarMiIpActual()" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-2.5 py-1 rounded text-xs">
-                                Usar IP de esta red
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-blue-50/50 p-4 rounded-xl border border-blue-200 mb-4">
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Red / Sede</label>
-                            <input type="text" id="nueva-red-nombre" placeholder="Ej: WI-FI PALACIO MUNICIPAL" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">IP Pública</label>
-                            <input type="text" id="nueva-red-ip" placeholder="Ej: 181.11.7.111" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
-                        </div>
-                        <div class="flex items-end">
-                            <button onclick="agregarRedWifiWeb()" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
-                                Autorizar Red Wi-Fi
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-100 text-xs uppercase">
-                                <tr>
-                                    <th class="p-3">Nombre de la Red / Sede</th>
-                                    <th class="p-3">IP Pública</th>
-                                    <th class="p-3">Creada el</th>
-                                    <th class="p-3">Estado</th>
-                                    <th class="p-3 text-center">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tbody-redes" class="divide-y"></tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- BLOQUE C: ZONAS GPS AUTORIZADAS (PARA CELULARES CON 4G/5G) -->
+                <!-- BLOQUE 2: ZONAS GPS (SOLO PARA CELULARES) -->
                 <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-amber-600">
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
                         <div>
-                            <h3 class="text-lg font-extrabold text-slate-800">3. Zonas GPS Autorizadas (Para Celulares con Datos Móviles 4G/5G)</h3>
-                            <p class="text-slate-500 text-xs">Permite fichar desde el celular sin Wi-Fi si el GPS verifica que el empleado está dentro del radio en metros (recomendado: 60 a 80 m) + foto obligatoria.</p>
+                            <h3 class="text-lg font-extrabold text-slate-800">2. Zonas GPS Permitidas (Aplica ÚNICAMENTE a Celulares)</h3>
+                            <p class="text-slate-500 text-xs">Las PCs fijas nunca piden GPS. Los celulares habilitados solo pueden fichar dentro del radio de alguna de estas sedes.</p>
                         </div>
-                        <button onclick="capturarCoordenadasAdmin()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow">
-                            Obtener mi ubicación actual (GPS)
-                        </button>
+                        <button onclick="capturarCoordenadasAdmin()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow">Obtener mi ubicación actual (GPS)</button>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-amber-50/60 p-4 rounded-xl border border-amber-200 mb-4">
-                        <div class="md:col-span-2">
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Sede</label>
-                            <input type="text" id="nueva-zona-nombre" placeholder="Ej: PALACIO MUNICIPAL" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Latitud</label>
-                            <input type="text" id="nueva-zona-lat" placeholder="-22.5163" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Longitud</label>
-                            <input type="text" id="nueva-zona-lng" placeholder="-63.8013" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Radio (metros)</label>
-                            <input type="number" id="nueva-zona-radio" value="70" min="15" max="2000" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm">
-                        </div>
-                        <div class="md:col-span-5">
-                            <button onclick="agregarZonaGpsWeb()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
-                                Guardar Zona GPS Autorizada
-                            </button>
-                        </div>
+                        <div class="md:col-span-2"><label class="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de la Sede</label><input type="text" id="nueva-zona-nombre" placeholder="Ej: PALACIO MUNICIPAL" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-700 uppercase mb-1">Latitud</label><input type="text" id="nueva-zona-lat" placeholder="-22.5163" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-700 uppercase mb-1">Longitud</label><input type="text" id="nueva-zona-lng" placeholder="-63.8013" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white font-mono text-sm"></div>
+                        <div><label class="block text-xs font-bold text-slate-700 uppercase mb-1">Radio (m)</label><input type="number" id="nueva-zona-radio" value="70" min="15" max="2000" class="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-sm"></div>
+                        <div class="md:col-span-5"><button onclick="agregarZonaGpsWeb()" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">Guardar Zona GPS</button></div>
                     </div>
 
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
                         <table class="w-full text-left text-sm">
-                            <thead class="bg-slate-100 text-xs uppercase">
-                                <tr>
-                                    <th class="p-3">Nombre de la Sede</th>
-                                    <th class="p-3">Coordenadas (Lat, Lng)</th>
-                                    <th class="p-3">Radio Permitido</th>
-                                    <th class="p-3">Estado</th>
-                                    <th class="p-3 text-center">Acciones</th>
-                                </tr>
-                            </thead>
+                            <thead class="bg-slate-100 text-xs uppercase"><tr><th class="p-3">Sede</th><th class="p-3">Coordenadas</th><th class="p-3">Radio</th><th class="p-3">Estado</th><th class="p-3 text-center">Acciones</th></tr></thead>
                             <tbody id="tbody-zonas-gps" class="divide-y"></tbody>
                         </table>
                     </div>
                 </div>
-
             </div>
-
         </div>
     </div>
 
-    <!-- MODAL PARA CORREGIR OLVIDO DE SALIDA O CARGAR LICENCIA CON COMENTARIO OBLIGATORIO -->
+    <!-- MODAL ASISTENCIA MANUAL -->
     <div id="modal-asistencia-manual" onclick="cerrarModalAsistenciaManual()" class="fixed inset-0 bg-slate-950/80 hidden items-center justify-center z-50 p-4">
         <div class="bg-white p-6 rounded-2xl max-w-md w-full shadow-2xl" onclick="event.stopPropagation()">
             <h4 class="font-extrabold text-lg text-slate-800 mb-1">Corregir Horario o Cargar Licencia</h4>
-            <p class="text-xs text-slate-500 mb-4">Complete la salida olvidada o asigne Licencia/Falta justificada. Debe indicar el motivo para la Auditoría.</p>
-            
+            <p class="text-xs text-slate-500 mb-4">Complete la salida olvidada o asigne Licencia/Falta. Debe indicar el motivo para la Auditoría.</p>
             <div class="space-y-3 text-sm">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">DNI DEL AGENTE</label>
-                    <input type="number" id="man-dni" placeholder="Ej: 41488846" class="w-full p-2.5 border rounded-lg">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">FECHA</label>
-                    <input type="date" id="man-fecha" class="w-full p-2.5 border rounded-lg">
-                </div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">DNI DEL AGENTE</label><input type="number" id="man-dni" placeholder="Ej: 41488846" class="w-full p-2.5 border rounded-lg"></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">FECHA</label><input type="date" id="man-fecha" class="w-full p-2.5 border rounded-lg"></div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">ESTADO DEL DÍA</label>
                     <select id="man-estado" onchange="toggleHorasManual()" class="w-full p-2.5 border rounded-lg font-semibold">
@@ -700,21 +433,14 @@
                     </select>
                 </div>
                 <div id="caja-horas-manual" class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">HORA ENTRADA</label>
-                        <input type="time" id="man-entrada" class="w-full p-2.5 border rounded-lg">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">HORA SALIDA REAL</label>
-                        <input type="time" id="man-salida" class="w-full p-2.5 border rounded-lg">
-                    </div>
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">HORA ENTRADA</label><input type="time" id="man-entrada" class="w-full p-2.5 border rounded-lg"></div>
+                    <div><label class="block text-xs font-bold text-slate-600 mb-1">HORA SALIDA REAL</label><input type="time" id="man-salida" class="w-full p-2.5 border rounded-lg"></div>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-amber-800 mb-1">MOTIVO DE LA MODIFICACIÓN (OBLIGATORIO)</label>
-                    <textarea id="man-comentario" rows="2" placeholder="Ej: Olvidó fichar salida (autorizado) / Presentó certificado médico..." class="w-full p-2.5 border-2 border-amber-300 rounded-lg bg-amber-50/40 text-xs"></textarea>
+                    <textarea id="man-comentario" rows="2" placeholder="Ej: Olvidó fichar salida / Certificado médico..." class="w-full p-2.5 border-2 border-amber-300 rounded-lg bg-amber-50/40 text-xs"></textarea>
                 </div>
             </div>
-
             <div class="flex justify-end gap-2 mt-5">
                 <button onclick="cerrarModalAsistenciaManual()" class="bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-lg text-xs">Cancelar</button>
                 <button onclick="guardarAsistenciaManualWeb()" class="bg-green-700 hover:bg-green-800 text-white font-bold px-5 py-2 rounded-lg text-xs shadow">Guardar Cambio</button>
@@ -722,7 +448,7 @@
         </div>
     </div>
 
-    <!-- MODAL PARA VER FOTO EN GRANDE -->
+    <!-- MODAL FOTO -->
     <div id="modal-foto" onclick="cerrarModalFoto()" class="fixed inset-0 bg-slate-950/80 hidden items-center justify-center z-50 p-4">
         <div class="bg-white p-5 rounded-2xl max-w-md w-full text-center shadow-2xl" onclick="event.stopPropagation()">
             <h4 id="titulo-modal-foto" class="font-bold text-lg text-slate-800 mb-0.5"></h4>
@@ -741,413 +467,255 @@
         let camaraLista = false;
         let intervaloModalKiosco = null;
         let panelInicializado = false;
-
-        // Estado de autorización del Kiosco (PC / Wi-Fi / GPS)
         let terminalAutorizada = false;
-        let metodoAccesoActual = null; // "pc", "wifi", "gps"
-        let nombreTerminalActual = null;
-        let latActual = null;
-        let lngActual = null;
-        let ipActualDetectada = "";
+        let terminalRequiereGps = false;
+        let ultimoCodigoGenerado = "";
 
-        (function inicializarSelectorMes() {
+        (function () {
             const hoy = new Date();
-            const mesStr = String(hoy.getMonth() + 1).padStart(2, '0');
-            const anioStr = String(hoy.getFullYear());
-            const selMes = document.getElementById('mes-liquidacion');
-            const selAnio = document.getElementById('anio-liquidacion');
-            if (selMes) selMes.value = mesStr;
-            if (selAnio) selAnio.value = anioStr;
+            document.getElementById('mes-liquidacion').value = String(hoy.getMonth() + 1).padStart(2, '0');
+            document.getElementById('anio-liquidacion').value = String(hoy.getFullYear());
         })();
 
         function actualizarBarraSesion() {
-            const btnNavLogout = document.getElementById('btn-nav-logout');
-            const btnTabRrhh = document.getElementById('btn-tab-rrhh');
-            if (tokenAdmin) {
-                btnNavLogout.classList.remove('hidden');
-                btnTabRrhh.innerText = "Panel de Gestión";
-            } else {
-                btnNavLogout.classList.add('hidden');
-                btnTabRrhh.innerText = "Iniciar Sesión";
-            }
+            document.getElementById('btn-nav-logout').classList.toggle('hidden', !tokenAdmin);
+            document.getElementById('btn-tab-rrhh').innerText = tokenAdmin ? "Panel de Gestión" : "Iniciar Sesión";
         }
         actualizarBarraSesion();
 
-        // Ping cada 15 segundos para mantener activos Render y Neon
         fetch(`${API_BASE}/ping`).catch(() => {});
-        setInterval(() => {
-            fetch(`${API_BASE}/ping`).catch(() => {});
-        }, 15000);
+        setInterval(() => { fetch(`${API_BASE}/ping`).catch(() => {}); }, 15000);
 
         // ==========================================
-        // VERIFICACIÓN COMBINADA: PC / WI-FI (IP) / GPS
+        // VALIDACIÓN DE EQUIPO (PC / CELULAR) Y CÓDIGO DE 1 USO
         // ==========================================
-        function aplicarEstadoTerminalUI(data) {
-            terminalAutorizada = data.autorizada === true;
-            metodoAccesoActual = data.metodo || null;
-            nombreTerminalActual = data.nombre || null;
-
-            if (data.ip) {
-                ipActualDetectada = data.ip;
-                const infoIp = document.getElementById('info-ip-detectada');
-                if (infoIp) infoIp.innerText = `IP detectada en esta conexión: ${data.ip}`;
-            }
+        function aplicarEstadoTerminalUI(autorizada, nombre, tipo, sectorNombre, requiereGps) {
+            terminalAutorizada = autorizada === true;
+            terminalRequiereGps = requiereGps === true;
 
             document.getElementById('kiosco-bloqueado').classList.toggle('hidden', terminalAutorizada);
             document.getElementById('kiosco-habilitado').classList.toggle('hidden', !terminalAutorizada);
+            document.getElementById('badge-gps-celular').classList.toggle('hidden', !terminalRequiereGps);
+
+            const btnQuitar = document.getElementById('btn-quitar-llave-local');
+            if (btnQuitar) btnQuitar.classList.toggle('hidden', !localStorage.getItem('tarja_terminal_token'));
 
             if (terminalAutorizada) {
-                const prefijo = metodoAccesoActual === 'pc' ? 'TERMINAL PC' : (metodoAccesoActual === 'wifi' ? 'ACCESO WI-FI' : 'ACCESO GPS');
-                document.getElementById('badge-nombre-terminal').innerText = `${prefijo}: ${nombreTerminalActual}`;
-
-                const avisoFoto = document.getElementById('aviso-foto-kiosco');
-                if (metodoAccesoActual === 'wifi' || metodoAccesoActual === 'gps') {
-                    avisoFoto.innerText = "Modo Celular: Es obligatorio tener la cámara habilitada para capturar su fotografía al marcar Entrada o Salida.";
-                } else {
-                    avisoFoto.innerText = "Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.";
-                }
-
+                const etq = tipo === 'CELULAR' ? 'CELULAR HABILITADO' : 'PC HABILITADA';
+                const sec = sectorNombre && sectorNombre !== 'General' ? ` — ${sectorNombre}` : '';
+                document.getElementById('badge-nombre-terminal').innerText = `${etq}: ${nombre}${sec}`;
                 if (!camaraLista) iniciarCamara();
-            } else {
-                const msgBloqueo = document.getElementById('mensaje-bloqueo-kiosco');
-                if (msgBloqueo && data.detalle) {
-                    msgBloqueo.innerText = data.detalle;
-                }
-            }
-
-            // Actualizar banner en la pestaña 6 si existe
-            const cajaEstado = document.getElementById('estado-pc-actual');
-            const txtEstado = document.getElementById('texto-estado-pc-actual');
-            const btnQuitar = document.getElementById('btn-quitar-llave-local');
-            const tieneLlaveLocal = Boolean(localStorage.getItem('tarja_terminal_token'));
-
-            if (cajaEstado && txtEstado) {
-                if (terminalAutorizada) {
-                    cajaEstado.className = "p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-emerald-50 border-emerald-300";
-                    txtEstado.className = "font-extrabold text-sm text-emerald-900";
-                    txtEstado.innerText = `HABILITADO POR ${metodoAccesoActual.toUpperCase()}: ${nombreTerminalActual}`;
-                } else {
-                    cajaEstado.className = "p-4 rounded-xl border mb-4 flex flex-wrap justify-between items-center gap-3 bg-red-50 border-red-200";
-                    txtEstado.className = "font-extrabold text-sm text-red-800";
-                    txtEstado.innerText = "NO AUTORIZADO COMO PC FIJA NI WI-FI MUNICIPAL";
-                }
-                btnQuitar.classList.toggle('hidden', !tieneLlaveLocal);
             }
         }
 
         async function verificarTerminalActual() {
-            const llave = localStorage.getItem('tarja_terminal_token') || '';
-            let url = `${API_BASE}/kiosco/verificar-terminal?token=${encodeURIComponent(llave)}`;
-            if (latActual !== null && lngActual !== null) {
-                url += `&lat=${latActual}&lng=${lngActual}`;
-            }
-
+            const llave = localStorage.getItem('tarja_terminal_token');
+            if (!llave) { aplicarEstadoTerminalUI(false, null, null, null, false); return; }
             try {
-                const res = await fetch(url);
+                const res = await fetch(`${API_BASE}/kiosco/verificar-terminal?token=${encodeURIComponent(llave)}`);
                 if (res.ok) {
-                    const data = await res.json();
-                    aplicarEstadoTerminalUI(data);
+                    const d = await res.json();
+                    aplicarEstadoTerminalUI(d.autorizada, d.nombre, d.tipo, d.sector_nombre, d.requiere_gps);
                 }
-            } catch (e) {
-                // Ante microcorte de red no alteramos estado local
-            }
+            } catch (_) {}
         }
         verificarTerminalActual();
 
-        function validarUbicacionGPS() {
-            const estadoGps = document.getElementById('estado-gps-kiosco');
-            const btnGps = document.getElementById('btn-validar-gps');
-
-            if (!navigator.geolocation) {
-                estadoGps.innerText = "Este navegador o dispositivo no soporta geolocalización GPS.";
-                return;
-            }
-
-            btnGps.disabled = true;
-            btnGps.innerText = "Obteniendo ubicación GPS...";
-            estadoGps.innerText = "Acepte el permiso de ubicación en su navegador...";
-
-            navigator.geolocation.getCurrentPosition(
-                async (pos) => {
-                    latActual = pos.coords.latitude;
-                    lngActual = pos.coords.longitude;
-                    const precision = Math.round(pos.coords.accuracy || 0);
-                    estadoGps.innerText = `Ubicación obtenida (precisión ±${precision}m). Verificando distancia...`;
-
-                    await verificarTerminalActual();
-
-                    btnGps.disabled = false;
-                    btnGps.innerText = "Validar Ubicación por GPS (Para Celulares)";
-                    if (!terminalAutorizada) {
-                        estadoGps.innerText = "Ubicación verificada: se encuentra fuera del rango permitido.";
-                    }
-                },
-                (err) => {
-                    btnGps.disabled = false;
-                    btnGps.innerText = "Validar Ubicación por GPS (Para Celulares)";
-                    if (err.code === 1) {
-                        estadoGps.innerText = "Permiso de ubicación denegado. Active el GPS y permita el acceso en su navegador.";
-                    } else {
-                        estadoGps.innerText = "No se pudo obtener la señal GPS. Intente nuevamente cerca de una ventana o al aire libre.";
-                    }
-                },
-                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-            );
+        function abrirModalActivarCodigo() {
+            document.getElementById('input-codigo-activacion').value = '';
+            document.getElementById('error-codigo-activacion').classList.add('hidden');
+            const m = document.getElementById('modal-activar-codigo');
+            m.classList.remove('hidden'); m.classList.add('flex');
+            document.getElementById('input-codigo-activacion').focus();
         }
 
-        // ==========================================
-        // ADMINISTRACIÓN: PCs, REDES WI-FI Y ZONAS GPS
-        // ==========================================
-        async function cargarAccesosCompletosWeb() {
-            await verificarTerminalActual();
-            const headers = {'Authorization': 'Bearer ' + tokenAdmin};
-
-            const [resTerm, resRedes, resZonas, resIp] = await Promise.all([
-                fetch(`${API_BASE}/admin/terminales`, {headers}),
-                fetch(`${API_BASE}/admin/redes`, {headers}),
-                fetch(`${API_BASE}/admin/zonas-gps`, {headers}),
-                fetch(`${API_BASE}/admin/mi-ip`, {headers})
-            ]);
-
-            if (resIp.ok) {
-                const dIp = await resIp.json();
-                ipActualDetectada = dIp.ip;
-                document.getElementById('ip-actual-admin').innerText = dIp.ip;
-            }
-
-            if (resTerm.ok) {
-                const lista = await resTerm.json();
-                const tbody = document.getElementById('tbody-terminales');
-                tbody.innerHTML = lista.length === 0
-                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay PCs autorizadas todavía.</td></tr>'
-                    : '';
-                lista.forEach(t => {
-                    const badge = t.activa
-                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Autorizada</span>`
-                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Revocada</span>`;
-                    const nomEsc = t.nombre.replace(/'/g, "\\'");
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 ${!t.activa ? 'opacity-60 bg-red-50/30' : ''}">
-                            <td class="p-3 font-bold text-slate-800">${t.nombre}</td>
-                            <td class="p-3 font-mono text-xs">${t.creada_el}</td>
-                            <td class="p-3 font-mono text-xs text-slate-600">${t.ultimo_uso}</td>
-                            <td class="p-3">${badge}</td>
-                            <td class="p-3 text-center space-x-1.5">
-                                <button onclick="cambiarEstadoTerminalWeb(${t.id}, '${nomEsc}')" class="${t.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
-                                    ${t.activa ? 'Revocar' : 'Reactivar'}
-                                </button>
-                                <button onclick="eliminarTerminalWeb(${t.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
-                                    Eliminar
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-            }
-
-            if (resRedes.ok) {
-                const redes = await resRedes.json();
-                const tbody = document.getElementById('tbody-redes');
-                tbody.innerHTML = redes.length === 0
-                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay redes Wi-Fi cargadas.</td></tr>'
-                    : '';
-                redes.forEach(r => {
-                    const badge = r.activa
-                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Activa</span>`
-                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Inactiva</span>`;
-                    const nomEsc = r.nombre.replace(/'/g, "\\'");
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 ${!r.activa ? 'opacity-60 bg-red-50/30' : ''}">
-                            <td class="p-3 font-bold text-slate-800">${r.nombre}</td>
-                            <td class="p-3 font-mono text-xs font-bold text-blue-900">${r.ip_publica}</td>
-                            <td class="p-3 font-mono text-xs text-slate-600">${r.creada_el}</td>
-                            <td class="p-3">${badge}</td>
-                            <td class="p-3 text-center space-x-1.5">
-                                <button onclick="cambiarEstadoRedWeb(${r.id}, '${nomEsc}')" class="${r.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
-                                    ${r.activa ? 'Desactivar' : 'Activar'}
-                                </button>
-                                <button onclick="eliminarRedWeb(${r.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
-                                    Eliminar
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-            }
-
-            if (resZonas.ok) {
-                const zonas = await resZonas.json();
-                const tbody = document.getElementById('tbody-zonas-gps');
-                tbody.innerHTML = zonas.length === 0
-                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay zonas GPS cargadas.</td></tr>'
-                    : '';
-                zonas.forEach(z => {
-                    const badge = z.activa
-                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Activa</span>`
-                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Inactiva</span>`;
-                    const nomEsc = z.nombre.replace(/'/g, "\\'");
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 ${!z.activa ? 'opacity-60 bg-red-50/30' : ''}">
-                            <td class="p-3 font-bold text-slate-800">${z.nombre}</td>
-                            <td class="p-3 font-mono text-xs">${z.latitud}, ${z.longitud}</td>
-                            <td class="p-3 font-bold text-amber-900">${z.radio_metros} metros</td>
-                            <td class="p-3">${badge}</td>
-                            <td class="p-3 text-center space-x-1.5">
-                                <button onclick="cambiarEstadoZonaGpsWeb(${z.id}, '${nomEsc}')" class="${z.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
-                                    ${z.activa ? 'Desactivar' : 'Activar'}
-                                </button>
-                                <button onclick="eliminarZonaGpsWeb(${z.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
-                                    Eliminar
-                                </button>
-                            </td>
-                        </tr>
-                    `;
-                });
-            }
+        function cerrarModalActivarCodigo() {
+            const m = document.getElementById('modal-activar-codigo');
+            m.classList.add('hidden'); m.classList.remove('flex');
         }
 
-        async function autorizarEstaPC() {
-            const nombre = document.getElementById('nueva-terminal-nombre').value.trim();
-            if (!nombre) {
-                alert("Escriba un nombre para identificar esta PC (Ej: PC Hall Central).");
-                return;
-            }
-            const res = await fetch(`${API_BASE}/admin/terminales`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({nombre: nombre})
-            });
-            const data = await res.json();
-            if (res.ok) {
-                localStorage.setItem('tarja_terminal_token', data.llave_token);
-                document.getElementById('nueva-terminal-nombre').value = '';
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo autorizar esta PC.");
+        async function enviarCodigoActivacion() {
+            const cod = document.getElementById('input-codigo-activacion').value.trim();
+            const err = document.getElementById('error-codigo-activacion');
+            err.classList.add('hidden');
+            if (!cod) { err.innerText = "Ingrese el código de 6 dígitos."; err.classList.remove('hidden'); return; }
+
+            try {
+                const res = await fetch(`${API_BASE}/kiosco/activar-equipo`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({codigo: cod})
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    localStorage.setItem('tarja_terminal_token', data.llave_token);
+                    cerrarModalActivarCodigo();
+                    aplicarEstadoTerminalUI(true, data.nombre, data.tipo, data.sector_nombre, data.requiere_gps);
+                    alert(data.mensaje);
+                } else {
+                    err.innerText = data.detail || "Código inválido.";
+                    err.classList.remove('hidden');
+                }
+            } catch (_) {
+                err.innerText = "Error de conexión con el servidor.";
+                err.classList.remove('hidden');
             }
         }
 
         function quitarLlaveLocal() {
             if (!confirm("¿Desvincular la llave guardada en este navegador?")) return;
             localStorage.removeItem('tarja_terminal_token');
-            verificarTerminalActual();
+            aplicarEstadoTerminalUI(false, null, null, null, false);
+        }
+
+        // GPS OBLIGATORIO SOLO EN CELULARES
+        function obtenerGpsActualPromesa() {
+            return new Promise((resolve, reject) => {
+                if (!navigator.geolocation) {
+                    reject("Este dispositivo no soporta geolocalización GPS.");
+                    return;
+                }
+                navigator.geolocation.getCurrentPosition(
+                    pos => resolve({lat: pos.coords.latitude, lng: pos.coords.longitude}),
+                    err => reject(err.code === 1
+                        ? "Debe aceptar el permiso de ubicación (GPS) para fichar desde este celular."
+                        : "No se pudo obtener la señal GPS. Active la ubicación e intente nuevamente."),
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+                );
+            });
+        }
+
+        // ==========================================
+        // ADMINISTRACIÓN DE EQUIPOS Y ZONAS GPS (PESTAÑA 6)
+        // ==========================================
+        async function cargarTerminalesYZonasWeb() {
+            await verificarTerminalActual();
+            const headers = {'Authorization': 'Bearer ' + tokenAdmin};
+            const [resTerm, resZonas] = await Promise.all([
+                fetch(`${API_BASE}/admin/terminales`, {headers}),
+                fetch(`${API_BASE}/admin/zonas-gps`, {headers})
+            ]);
+
+            if (resTerm.ok) {
+                const lista = await resTerm.json();
+                const tbody = document.getElementById('tbody-terminales');
+                tbody.innerHTML = lista.length ? '' : '<tr><td colspan="6" class="p-4 text-center text-slate-400">No hay equipos registrados todavía.</td></tr>';
+                lista.forEach(t => {
+                    const badgeTipo = t.tipo === 'CELULAR'
+                        ? `<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-[11px] font-bold">CELULAR (GPS)</span>`
+                        : `<span class="bg-slate-200 text-slate-800 px-2 py-0.5 rounded text-[11px] font-bold">PC</span>`;
+                    let estadoAct = '';
+                    if (!t.activa) {
+                        estadoAct = `<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold">Revocado</span>`;
+                    } else if (t.activada) {
+                        estadoAct = `<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-bold">Vinculado</span>`;
+                    } else {
+                        estadoAct = `<span class="bg-amber-100 text-amber-900 px-2 py-0.5 rounded text-xs font-mono font-extrabold">Código: ${t.codigo_activacion || '-'}</span>`;
+                    }
+                    const nomEsc = t.nombre.replace(/'/g, "\\'");
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!t.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3"><div class="font-bold text-slate-800">${t.nombre}</div><div class="mt-0.5">${badgeTipo}</div></td>
+                            <td class="p-3 text-xs font-semibold text-slate-700">${t.sector_nombre}</td>
+                            <td class="p-3">${estadoAct}</td>
+                            <td class="p-3 font-mono text-xs text-slate-600">Reg: ${t.ip_registro}<br>Últ: ${t.ultima_ip}</td>
+                            <td class="p-3 font-mono text-xs text-slate-600">${t.ultimo_uso}</td>
+                            <td class="p-3 text-center space-x-1 whitespace-nowrap">
+                                <button onclick="regenerarCodigoEquipo(${t.id}, '${nomEsc}')" class="bg-blue-100 hover:bg-blue-200 text-blue-900 font-bold px-2 py-1 rounded text-xs">Nuevo Código</button>
+                                <button onclick="cambiarEstadoTerminalWeb(${t.id}, '${nomEsc}')" class="${t.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2 py-1 rounded text-xs">${t.activa ? 'Revocar' : 'Reactivar'}</button>
+                                <button onclick="eliminarTerminalWeb(${t.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2 py-1 rounded text-xs">Eliminar</button>
+                            </td>
+                        </tr>`;
+                });
+            }
+
+            if (resZonas.ok) {
+                const zonas = await resZonas.json();
+                const tbody = document.getElementById('tbody-zonas-gps');
+                tbody.innerHTML = zonas.length ? '' : '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay zonas GPS cargadas (necesarias para los celulares).</td></tr>';
+                zonas.forEach(z => {
+                    const badge = z.activa ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Activa</span>` : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Inactiva</span>`;
+                    const nomEsc = z.nombre.replace(/'/g, "\\'");
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!z.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3 font-bold text-slate-800">${z.nombre}</td>
+                            <td class="p-3 font-mono text-xs">${z.latitud}, ${z.longitud}</td>
+                            <td class="p-3 font-bold text-amber-900">${z.radio_metros} m</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-center space-x-1.5">
+                                <button onclick="cambiarEstadoZonaGpsWeb(${z.id}, '${nomEsc}')" class="${z.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">${z.activa ? 'Desactivar' : 'Activar'}</button>
+                                <button onclick="eliminarZonaGpsWeb(${z.id}, '${nomEsc}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">Eliminar</button>
+                            </td>
+                        </tr>`;
+                });
+            }
+        }
+
+        function mostrarBannerCodigo(nombre, codigo) {
+            ultimoCodigoGenerado = codigo;
+            document.getElementById('texto-codigo-generado').innerHTML = `Código de activación (1 solo uso) para <b>${nombre}</b>: <span class="font-mono text-xl font-extrabold text-blue-800 ml-2">${codigo}</span>`;
+            document.getElementById('banner-codigo-generado').classList.remove('hidden');
+        }
+
+        function copiarUltimoCodigo() {
+            if (!ultimoCodigoGenerado) return;
+            navigator.clipboard.writeText(ultimoCodigoGenerado).then(() => alert(`Código ${ultimoCodigoGenerado} copiado.`));
+        }
+
+        async function crearEquipoConCodigo() {
+            const nombre = document.getElementById('nueva-terminal-nombre').value.trim();
+            const tipo = document.getElementById('nueva-terminal-tipo').value;
+            const sector_nombre = document.getElementById('nueva-terminal-sector').value || 'General';
+            if (!nombre) { alert("Escriba un nombre para el equipo."); return; }
+
+            const res = await fetch(`${API_BASE}/admin/terminales`, {
+                method: 'POST',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre, tipo, sector_nombre})
+            });
+            const data = await res.json();
+            if (res.ok) {
+                document.getElementById('nueva-terminal-nombre').value = '';
+                mostrarBannerCodigo(data.nombre, data.codigo_activacion);
+                cargarTerminalesYZonasWeb();
+            } else alert(data.detail || "No se pudo crear el equipo.");
+        }
+
+        async function regenerarCodigoEquipo(id, nombre) {
+            if (!confirm(`¿Generar un nuevo código de 1 uso para "${nombre}"? Esto desvinculará el equipo anterior.`)) return;
+            const res = await fetch(`${API_BASE}/admin/terminales/${id}/regenerar-codigo`, {
+                method: 'POST',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                mostrarBannerCodigo(nombre, data.codigo_activacion);
+                cargarTerminalesYZonasWeb();
+            } else alert(data.detail || "Error.");
         }
 
         async function cambiarEstadoTerminalWeb(id, nombre) {
-            if (!confirm(`¿Cambiar el estado (Revocar / Reactivar) de la PC "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/terminales/${id}/estado`, {
-                method: 'PUT',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            if (!confirm(`¿Cambiar el estado (Revocar / Reactivar) de "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/terminales/${id}/estado`, {method: 'PUT', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo cambiar el estado.");
-            }
+            if (res.ok) { await cargarTerminalesYZonasWeb(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         async function eliminarTerminalWeb(id, nombre) {
-            if (!confirm(`¿Eliminar definitivamente la autorización de la PC "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/terminales/${id}`, {
-                method: 'DELETE',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            if (!confirm(`¿Eliminar definitivamente "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/terminales/${id}`, {method: 'DELETE', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo eliminar.");
-            }
-        }
-
-        function usarMiIpActual() {
-            if (!ipActualDetectada) {
-                alert("No se pudo detectar la IP actual todavía.");
-                return;
-            }
-            document.getElementById('nueva-red-ip').value = ipActualDetectada;
-            document.getElementById('nueva-red-nombre').focus();
-        }
-
-        async function agregarRedWifiWeb() {
-            const nombre = document.getElementById('nueva-red-nombre').value.trim();
-            const ip_publica = document.getElementById('nueva-red-ip').value.trim();
-            if (!nombre || !ip_publica) {
-                alert("Complete el Nombre de la Red y la IP Pública.");
-                return;
-            }
-            const res = await fetch(`${API_BASE}/admin/redes`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({nombre: nombre, ip_publica: ip_publica})
-            });
-            const data = await res.json();
-            if (res.ok) {
-                document.getElementById('nueva-red-nombre').value = '';
-                document.getElementById('nueva-red-ip').value = '';
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo guardar la red Wi-Fi.");
-            }
-        }
-
-        async function cambiarEstadoRedWeb(id, nombre) {
-            if (!confirm(`¿Cambiar el estado de la red Wi-Fi "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/redes/${id}/estado`, {
-                method: 'PUT',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-            const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo cambiar el estado.");
-            }
-        }
-
-        async function eliminarRedWeb(id, nombre) {
-            if (!confirm(`¿Eliminar la red Wi-Fi "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/redes/${id}`, {
-                method: 'DELETE',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-            const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo eliminar.");
-            }
+            if (res.ok) { await cargarTerminalesYZonasWeb(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         function capturarCoordenadasAdmin() {
-            if (!navigator.geolocation) {
-                alert("Este navegador no soporta GPS.");
-                return;
-            }
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    document.getElementById('nueva-zona-lat').value = pos.coords.latitude.toFixed(6);
-                    document.getElementById('nueva-zona-lng').value = pos.coords.longitude.toFixed(6);
-                    alert(`Coordenadas capturadas (precisión ±${Math.round(pos.coords.accuracy || 0)}m). Escriba el nombre de la sede y guarde.`);
-                },
-                () => {
-                    alert("No se pudo obtener la ubicación GPS. Verifique los permisos del navegador.");
-                },
-                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
-            );
+            obtenerGpsActualPromesa()
+                .then(p => {
+                    document.getElementById('nueva-zona-lat').value = p.lat.toFixed(6);
+                    document.getElementById('nueva-zona-lng').value = p.lng.toFixed(6);
+                    alert("Coordenadas capturadas. Escriba el nombre de la sede y guarde.");
+                })
+                .catch(msg => alert(msg));
         }
 
         async function agregarZonaGpsWeb() {
@@ -1155,65 +723,33 @@
             const latitud = parseFloat(document.getElementById('nueva-zona-lat').value.replace(',', '.'));
             const longitud = parseFloat(document.getElementById('nueva-zona-lng').value.replace(',', '.'));
             const radio_metros = parseInt(document.getElementById('nueva-zona-radio').value) || 70;
-
-            if (!nombre || isNaN(latitud) || isNaN(longitud)) {
-                alert("Complete Nombre, Latitud y Longitud válidas.");
-                return;
-            }
+            if (!nombre || isNaN(latitud) || isNaN(longitud)) { alert("Complete Nombre, Latitud y Longitud válidas."); return; }
 
             const res = await fetch(`${API_BASE}/admin/zonas-gps`, {
                 method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    nombre: nombre,
-                    latitud: latitud,
-                    longitud: longitud,
-                    radio_metros: radio_metros
-                })
+                headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre, latitud, longitud, radio_metros})
             });
             const data = await res.json();
             if (res.ok) {
                 document.getElementById('nueva-zona-nombre').value = '';
                 document.getElementById('nueva-zona-lat').value = '';
                 document.getElementById('nueva-zona-lng').value = '';
-                await cargarAccesosCompletosWeb();
+                await cargarTerminalesYZonasWeb();
                 alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo guardar la zona GPS.");
-            }
+            } else alert(data.detail || "Error.");
         }
 
         async function cambiarEstadoZonaGpsWeb(id, nombre) {
             if (!confirm(`¿Cambiar el estado de la zona GPS "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}/estado`, {
-                method: 'PUT',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-            const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo cambiar el estado.");
-            }
+            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}/estado`, {method: 'PUT', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
+            if (res.ok) await cargarTerminalesYZonasWeb();
         }
 
         async function eliminarZonaGpsWeb(id, nombre) {
             if (!confirm(`¿Eliminar la zona GPS "${nombre}"?`)) return;
-            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}`, {
-                method: 'DELETE',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
-            const data = await res.json();
-            if (res.ok) {
-                await cargarAccesosCompletosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo eliminar.");
-            }
+            const res = await fetch(`${API_BASE}/admin/zonas-gps/${id}`, {method: 'DELETE', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
+            if (res.ok) await cargarTerminalesYZonasWeb();
         }
 
         // ==========================================
@@ -1227,9 +763,9 @@
                 video.srcObject = stream;
                 camaraLista = true;
                 estado.innerText = "Cámara activa para verificación de identidad";
-            } catch (e) {
+            } catch (_) {
                 camaraLista = false;
-                estado.innerText = "Cámara no detectada o sin permiso";
+                estado.innerText = "Cámara no detectada en este equipo";
             }
         }
 
@@ -1237,14 +773,12 @@
             if (!camaraLista) return null;
             const video = document.getElementById('video-camara');
             const canvas = document.getElementById('canvas-foto');
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
             return canvas.toDataURL('image/jpeg', 0.6);
         }
 
         function obtenerFechaLocalISO(d) {
-            const offset = d.getTimezoneOffset() * 60000;
-            return new Date(d.getTime() - offset).toISOString().split('T')[0];
+            return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
         }
 
         setInterval(() => {
@@ -1252,38 +786,20 @@
             if (rel) rel.innerText = new Date().toLocaleTimeString('es-AR', {hour12: false});
         }, 1000);
 
-        document.getElementById('dni-kiosco').addEventListener('keypress', function (e) {
-            if (e.key === 'Enter') registrarFichaje('entrada');
-        });
-
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape') {
-                cerrarModalKiosco();
-                cerrarModalFoto();
-                cerrarModalAsistenciaManual();
-            }
-        });
+        document.getElementById('dni-kiosco').addEventListener('keypress', e => { if (e.key === 'Enter') registrarFichaje('entrada'); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') { cerrarModalKiosco(); cerrarModalFoto(); cerrarModalAsistenciaManual(); cerrarModalActivarCodigo(); } });
 
         function cambiarPestana(tab) {
             const esKiosco = (tab === 'kiosco');
             document.getElementById('vista-kiosco').classList.toggle('hidden', !esKiosco);
             document.getElementById('vista-rrhh').classList.toggle('hidden', esKiosco);
-
-            document.getElementById('btn-tab-kiosco').className = esKiosco
-                ? "bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition-all duration-150"
-                : "bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition-all duration-150";
-            document.getElementById('btn-tab-rrhh').className = !esKiosco
-                ? "bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition-all duration-150"
-                : "bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition-all duration-150";
-
+            const clsAct = "bg-blue-700 hover:bg-blue-600 text-white ring-2 ring-white/90 px-5 py-2.5 rounded-lg font-semibold text-sm shadow-md transition";
+            const clsIn = "bg-slate-800/80 hover:bg-slate-900 text-slate-100 border border-slate-500/40 px-5 py-2.5 rounded-lg font-semibold text-sm shadow transition";
+            document.getElementById('btn-tab-kiosco').className = esKiosco ? clsAct : clsIn;
+            document.getElementById('btn-tab-rrhh').className = !esKiosco ? clsAct : clsIn;
             actualizarBarraSesion();
-            if (esKiosco) {
-                verificarTerminalActual().then(() => {
-                    if (terminalAutorizada) document.getElementById('dni-kiosco').focus();
-                });
-            } else {
-                verificarEstadoLogin();
-            }
+            if (esKiosco) verificarTerminalActual().then(() => { if (terminalAutorizada) document.getElementById('dni-kiosco').focus(); });
+            else verificarEstadoLogin();
         }
 
         function cambiarSubPestanaAdmin(sub) {
@@ -1303,132 +819,95 @@
             if (sub === 'usuarios') cargarOperadoresWeb();
             if (sub === 'personal') cargarEmpleadosWeb();
             if (sub === 'catalogos') cargarFeriadosWeb();
-            if (sub === 'terminales') cargarAccesosCompletosWeb();
+            if (sub === 'terminales') cargarTerminalesYZonasWeb();
         }
 
         function mostrarModalKiosco({ tipoEstilo = 'exito', htmlContenido = '' }) {
             clearInterval(intervaloModalKiosco);
-
             const modal = document.getElementById('modal-kiosco');
             const caja = document.getElementById('caja-modal-kiosco');
-            const contenido = document.getElementById('contenido-modal-kiosco');
             const contador = document.getElementById('contador-modal-kiosco');
+            caja.className = tipoEstilo === 'exito'
+                ? "relative bg-emerald-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-emerald-400 border-t-8 border-t-emerald-700 text-center"
+                : tipoEstilo === 'aviso'
+                    ? "relative bg-amber-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-amber-300 border-t-8 border-t-amber-600 text-center"
+                    : "relative bg-red-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-red-300 border-t-8 border-t-red-700 text-center";
+            document.getElementById('contenido-modal-kiosco').innerHTML = htmlContenido;
+            modal.classList.remove('hidden'); modal.classList.add('flex');
 
-            if (tipoEstilo === 'exito') {
-                caja.className = "relative bg-emerald-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-emerald-400 border-t-8 border-t-emerald-700 text-center";
-            } else if (tipoEstilo === 'aviso') {
-                caja.className = "relative bg-amber-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-amber-300 border-t-8 border-t-amber-600 text-center";
-            } else {
-                caja.className = "relative bg-red-50 rounded-2xl max-w-lg w-full p-7 shadow-2xl border-2 border-red-300 border-t-8 border-t-red-700 text-center";
-            }
-
-            contenido.innerHTML = htmlContenido;
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-
-            let segundosRestantes = 15;
-            contador.innerText = `Esta ventana se cerrará automáticamente en ${segundosRestantes} segundos`;
-
+            let seg = 15;
+            contador.innerText = `Esta ventana se cerrará automáticamente en ${seg} segundos`;
             intervaloModalKiosco = setInterval(() => {
-                segundosRestantes--;
-                if (segundosRestantes <= 0) {
-                    cerrarModalKiosco();
-                } else {
-                    contador.innerText = `Esta ventana se cerrará automáticamente en ${segundosRestantes} ${segundosRestantes === 1 ? 'segundo' : 'segundos'}`;
-                }
+                seg--;
+                if (seg <= 0) cerrarModalKiosco();
+                else contador.innerText = `Esta ventana se cerrará automáticamente en ${seg} ${seg === 1 ? 'segundo' : 'segundos'}`;
             }, 1000);
         }
 
         function cerrarModalKiosco() {
             clearInterval(intervaloModalKiosco);
             const modal = document.getElementById('modal-kiosco');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            modal.classList.add('hidden'); modal.classList.remove('flex');
             const input = document.getElementById('dni-kiosco');
-            if (input && terminalAutorizada && !document.getElementById('vista-kiosco').classList.contains('hidden')) {
-                input.focus();
-            }
+            if (input && terminalAutorizada && !document.getElementById('vista-kiosco').classList.contains('hidden')) input.focus();
         }
 
         async function registrarFichaje(tipo) {
-            if (!terminalAutorizada) {
-                await verificarTerminalActual();
-                if (!terminalAutorizada) return;
-            }
+            const llaveTerminal = localStorage.getItem('tarja_terminal_token');
+            if (!llaveTerminal || !terminalAutorizada) { aplicarEstadoTerminalUI(false, null, null, null, false); return; }
 
             const input = document.getElementById('dni-kiosco');
             const dni = input.value.trim();
-
             if (!dni) {
                 mostrarModalKiosco({
                     tipoEstilo: 'aviso',
-                    htmlContenido: `
-                        <div class="text-xl font-extrabold text-amber-950 mb-2">Falta ingresar el DNI</div>
-                        <p class="text-sm font-semibold text-amber-900">Por favor, ingrese su número de DNI sin puntos antes de presionar el botón.</p>
-                    `
+                    htmlContenido: `<div class="text-xl font-extrabold text-amber-950 mb-2">Falta ingresar el DNI</div><p class="text-sm font-semibold text-amber-900">Ingrese su número de DNI sin puntos.</p>`
                 });
                 return;
             }
 
-            const esCelular = (metodoAccesoActual === 'wifi' || metodoAccesoActual === 'gps');
-            if (esCelular && (tipo === 'entrada' || tipo === 'salida') && !camaraLista) {
-                await iniciarCamara();
-                if (!camaraLista) {
+            // Si es CELULAR, exigir GPS fresco antes de enviar entrada/salida
+            let lat = null, lng = null;
+            if (terminalRequiereGps && (tipo === 'entrada' || tipo === 'salida')) {
+                const btnIn = document.getElementById('btn-marcar-entrada');
+                const btnOut = document.getElementById('btn-marcar-salida');
+                btnIn.disabled = true; btnOut.disabled = true;
+                try {
+                    const pos = await obtenerGpsActualPromesa();
+                    lat = pos.lat; lng = pos.lng;
+                } catch (errGps) {
+                    btnIn.disabled = false; btnOut.disabled = false;
                     mostrarModalKiosco({
                         tipoEstilo: 'error',
-                        htmlContenido: `
-                            <div class="text-xl font-extrabold text-red-900 mb-2">Cámara obligatoria</div>
-                            <p class="text-sm font-semibold text-red-800">Para fichar desde su celular debe permitir el acceso a la cámara frontal en el navegador.</p>
-                        `
+                        htmlContenido: `<div class="text-xl font-extrabold text-red-900 mb-2">GPS Requerido</div><p class="text-sm font-bold text-red-800">${errGps}</p>`
                     });
                     return;
                 }
+                btnIn.disabled = false; btnOut.disabled = false;
             }
 
             let valorFotoParaBD = null;
             const fotoCapturada = (tipo === 'entrada' || tipo === 'salida') ? capturarFotoBase64() : null;
-
             if (fotoCapturada) {
                 try {
                     const resFoto = await fetch('guardar_foto.php', {
                         method: 'POST',
                         headers: {'Content-Type': 'application/json'},
-                        body: JSON.stringify({dni: dni, tipo: tipo, foto_base64: fotoCapturada})
+                        body: JSON.stringify({dni, tipo, foto_base64: fotoCapturada})
                     });
-                    if (resFoto.ok) {
-                        const dataFoto = await resFoto.json();
-                        valorFotoParaBD = dataFoto.url_foto;
-                    } else {
-                        valorFotoParaBD = fotoCapturada;
-                    }
-                } catch (_) {
-                    valorFotoParaBD = fotoCapturada;
-                }
+                    valorFotoParaBD = resFoto.ok ? (await resFoto.json()).url_foto : fotoCapturada;
+                } catch (_) { valorFotoParaBD = fotoCapturada; }
             }
 
             try {
                 const res = await fetch(`${API_BASE}/kiosco/fichar`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({
-                        dni: dni,
-                        tipo: tipo,
-                        foto_base64: valorFotoParaBD,
-                        terminal_token: localStorage.getItem('tarja_terminal_token'),
-                        latitud: latActual,
-                        longitud: lngActual
-                    })
+                    body: JSON.stringify({dni, tipo, foto_base64: valorFotoParaBD, terminal_token: llaveTerminal, latitud: lat, longitud: lng})
                 });
                 const data = await res.json();
 
-                if (res.status === 403) {
-                    aplicarEstadoTerminalUI({
-                        autorizada: false,
-                        detalle: data.detail || "Acceso revocado o fuera de rango.",
-                        ip: ipActualDetectada
-                    });
-                    return;
-                }
+                if (res.status === 403) { aplicarEstadoTerminalUI(false, null, null, null, false); return; }
 
                 if (res.ok) {
                     input.value = "";
@@ -1438,60 +917,39 @@
                             <div class="text-2xl font-extrabold text-emerald-950 leading-tight">${data.empleado}</div>
                             <div class="text-xs uppercase text-emerald-700 font-extrabold tracking-wider mt-1 mb-4">SECTOR: ${data.sector}</div>
                             <div class="text-lg font-extrabold text-emerald-900 mb-3">${data.mensaje}</div>
-                            <div class="text-sm bg-white p-3.5 rounded-xl border border-emerald-200 font-semibold text-slate-700 leading-relaxed shadow-sm">
-                                ${data.submensaje}
-                            </div>
-                        `
+                            <div class="text-sm bg-white p-3.5 rounded-xl border border-emerald-200 font-semibold text-slate-700 leading-relaxed shadow-sm">${data.submensaje}</div>`
                     });
                 } else {
                     mostrarModalKiosco({
                         tipoEstilo: 'error',
-                        htmlContenido: `
-                            <div class="text-xl font-extrabold text-red-900 mb-2">No se pudo registrar</div>
-                            <div class="text-sm bg-white p-3.5 rounded-xl border border-red-200 font-bold text-red-800">
-                                ${data.detail || "No se pudo procesar la solicitud."}
-                            </div>
-                        `
+                        htmlContenido: `<div class="text-xl font-extrabold text-red-900 mb-2">No se pudo registrar</div><div class="text-sm bg-white p-3.5 rounded-xl border border-red-200 font-bold text-red-800">${data.detail || "No se pudo procesar la solicitud."}</div>`
                     });
                 }
-            } catch (err) {
+            } catch (_) {
                 mostrarModalKiosco({
                     tipoEstilo: 'error',
-                    htmlContenido: `
-                        <div class="text-xl font-extrabold text-red-900 mb-2">Error de conexión</div>
-                        <p class="text-sm font-semibold text-red-800">No se pudo conectar con el servidor. Intente nuevamente en unos segundos.</p>
-                    `
+                    htmlContenido: `<div class="text-xl font-extrabold text-red-900 mb-2">Error de conexión</div><p class="text-sm font-semibold text-red-800">No se pudo conectar con el servidor. Intente nuevamente.</p>`
                 });
             }
         }
 
         // ==========================================
-        // SESIÓN ADMINISTRATIVA PERSISTENTE
+        // LOGIN Y PANEL ADMINISTRATIVO
         // ==========================================
         async function iniciarSesionRRHH() {
             const u = document.getElementById('user-rrhh').value.trim();
             const p = document.getElementById('pass-rrhh').value.trim();
             const errBox = document.getElementById('error-login');
             errBox.classList.add('hidden');
-
-            if (!u || !p) {
-                errBox.innerText = "Complete usuario y contraseña.";
-                errBox.classList.remove('hidden');
-                return;
-            }
+            if (!u || !p) { errBox.innerText = "Complete usuario y contraseña."; errBox.classList.remove('hidden'); return; }
 
             const formData = new URLSearchParams();
             formData.append('username', u);
             formData.append('password', p);
 
             try {
-                const res = await fetch(`${API_BASE}/login`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-                    body: formData
-                });
+                const res = await fetch(`${API_BASE}/login`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: formData});
                 const data = await res.json();
-
                 if (res.ok) {
                     if (!['admin', 'carga', 'reportes', 'rrhh'].includes(data.rol)) {
                         errBox.innerText = "Acceso denegado: Cuenta exclusiva de cuadrilla móvil.";
@@ -1512,7 +970,7 @@
                     errBox.innerText = data.detail || "Credenciales inválidas.";
                     errBox.classList.remove('hidden');
                 }
-            } catch (e) {
+            } catch (_) {
                 errBox.innerText = "Error de red.";
                 errBox.classList.remove('hidden');
             }
@@ -1535,20 +993,14 @@
 
         function configurarBotonesSegunRol() {
             const esAdminTotal = (rolActual === 'admin');
-            const puedeCargar = (rolActual === 'admin' || rolActual === 'carga' || rolActual === 'rrhh');
-
+            const puedeCargar = ['admin', 'carga', 'rrhh'].includes(rolActual);
             document.getElementById('btn-sub-personal').classList.toggle('hidden', !puedeCargar);
             document.getElementById('btn-sub-catalogos').classList.toggle('hidden', !puedeCargar);
             document.getElementById('btn-abrir-licencia').classList.toggle('hidden', !puedeCargar);
             document.getElementById('btn-sub-usuarios').classList.toggle('hidden', !esAdminTotal);
             document.getElementById('btn-sub-auditoria').classList.toggle('hidden', !esAdminTotal);
             document.getElementById('btn-sub-terminales').classList.toggle('hidden', !esAdminTotal);
-
-            let etiquetaRol = "SOLO REPORTES";
-            if (esAdminTotal) etiquetaRol = "ADMINISTRADOR TOTAL";
-            else if (puedeCargar) etiquetaRol = "CARGA DE PADRÓN Y REPORTES";
-
-            document.getElementById('badge-rol').innerText = `${operadorActual} (${etiquetaRol})`;
+            document.getElementById('badge-rol').innerText = `${operadorActual} (${esAdminTotal ? 'ADMINISTRADOR TOTAL' : (puedeCargar ? 'CARGA DE PADRÓN Y REPORTES' : 'SOLO REPORTES')})`;
         }
 
         async function cargarCatalogosCompletos() {
@@ -1564,69 +1016,44 @@
                 const selFiltro = document.getElementById('filtro-sector');
                 const selEmp = document.getElementById('emp-sector');
                 const selOp = document.getElementById('op-sector');
+                const selTermSec = document.getElementById('nueva-terminal-sector');
                 const ulSec = document.getElementById('lista-sectores');
 
                 selFiltro.innerHTML = '<option value="">Todos los sectores</option>';
-                selEmp.innerHTML = '';
-                selOp.innerHTML = '';
-                ulSec.innerHTML = '';
+                selEmp.innerHTML = ''; selOp.innerHTML = ''; ulSec.innerHTML = '';
+                if (selTermSec) selTermSec.innerHTML = '<option value="General">General (Solo para PC)</option>';
 
                 sectores.forEach(s => {
-                    const nomEsc = s.nombre.replace(/'/g, "\\'");
+                    const n = s.nombre.replace(/'/g, "\\'");
                     selFiltro.innerHTML += `<option value="${s.id}">${s.nombre}</option>`;
                     selEmp.innerHTML += `<option value="${s.id}">${s.nombre}</option>`;
                     selOp.innerHTML += `<option value="${s.id}">${s.nombre}</option>`;
-                    ulSec.innerHTML += `
-                        <li class="py-2 flex justify-between items-center gap-2">
-                            <span class="font-medium text-slate-700 truncate">${s.nombre}</span>
-                            <div class="flex gap-1.5 shrink-0">
-                                <button onclick="editarItemCatalogo('sectores', ${s.id}, '${nomEsc}')" class="text-blue-700 hover:underline font-semibold">Editar</button>
-                                <button onclick="eliminarItemCatalogo('sectores', ${s.id}, '${nomEsc}')" class="text-red-600 hover:underline font-semibold">Eliminar</button>
-                            </div>
-                        </li>
-                    `;
+                    if (selTermSec) selTermSec.innerHTML += `<option value="${s.nombre}">${s.nombre}</option>`;
+                    ulSec.innerHTML += `<li class="py-2 flex justify-between items-center gap-2"><span class="font-medium text-slate-700 truncate">${s.nombre}</span><div class="flex gap-1.5 shrink-0"><button onclick="editarItemCatalogo('sectores', ${s.id}, '${n}')" class="text-blue-700 hover:underline font-semibold">Editar</button><button onclick="eliminarItemCatalogo('sectores', ${s.id}, '${n}')" class="text-red-600 hover:underline font-semibold">Eliminar</button></div></li>`;
                 });
             }
 
             if (resSecretarias.ok) {
                 const secretarias = await resSecretarias.json();
                 const selSec = document.getElementById('emp-secretaria');
-                const ulSecretarias = document.getElementById('lista-secretarias');
-                selSec.innerHTML = '';
-                ulSecretarias.innerHTML = '';
+                const ul = document.getElementById('lista-secretarias');
+                selSec.innerHTML = ''; ul.innerHTML = '';
                 secretarias.forEach(sec => {
-                    const nomEsc = sec.nombre.replace(/'/g, "\\'");
+                    const n = sec.nombre.replace(/'/g, "\\'");
                     selSec.innerHTML += `<option value="${sec.nombre}">${sec.nombre}</option>`;
-                    ulSecretarias.innerHTML += `
-                        <li class="py-2 flex justify-between items-center gap-2">
-                            <span class="font-medium text-slate-700 truncate">${sec.nombre}</span>
-                            <div class="flex gap-1.5 shrink-0">
-                                <button onclick="editarItemCatalogo('secretarias', ${sec.id}, '${nomEsc}')" class="text-blue-700 hover:underline font-semibold">Editar</button>
-                                <button onclick="eliminarItemCatalogo('secretarias', ${sec.id}, '${nomEsc}')" class="text-red-600 hover:underline font-semibold">Eliminar</button>
-                            </div>
-                        </li>
-                    `;
+                    ul.innerHTML += `<li class="py-2 flex justify-between items-center gap-2"><span class="font-medium text-slate-700 truncate">${sec.nombre}</span><div class="flex gap-1.5 shrink-0"><button onclick="editarItemCatalogo('secretarias', ${sec.id}, '${n}')" class="text-blue-700 hover:underline font-semibold">Editar</button><button onclick="eliminarItemCatalogo('secretarias', ${sec.id}, '${n}')" class="text-red-600 hover:underline font-semibold">Eliminar</button></div></li>`;
                 });
             }
 
             if (resFunciones.ok) {
                 const funciones = await resFunciones.json();
                 const selFn = document.getElementById('emp-funcion');
-                const ulFn = document.getElementById('lista-funciones');
-                selFn.innerHTML = '';
-                ulFn.innerHTML = '';
+                const ul = document.getElementById('lista-funciones');
+                selFn.innerHTML = ''; ul.innerHTML = '';
                 funciones.forEach(f => {
-                    const nomEsc = f.nombre.replace(/'/g, "\\'");
+                    const n = f.nombre.replace(/'/g, "\\'");
                     selFn.innerHTML += `<option value="${f.nombre}">${f.nombre}</option>`;
-                    ulFn.innerHTML += `
-                        <li class="py-2 flex justify-between items-center gap-2">
-                            <span class="font-medium text-slate-700 truncate">${f.nombre}</span>
-                            <div class="flex gap-1.5 shrink-0">
-                                <button onclick="editarItemCatalogo('funciones', ${f.id}, '${nomEsc}')" class="text-blue-700 hover:underline font-semibold">Editar</button>
-                                <button onclick="eliminarItemCatalogo('funciones', ${f.id}, '${nomEsc}')" class="text-red-600 hover:underline font-semibold">Eliminar</button>
-                            </div>
-                        </li>
-                    `;
+                    ul.innerHTML += `<li class="py-2 flex justify-between items-center gap-2"><span class="font-medium text-slate-700 truncate">${f.nombre}</span><div class="flex gap-1.5 shrink-0"><button onclick="editarItemCatalogo('funciones', ${f.id}, '${n}')" class="text-blue-700 hover:underline font-semibold">Editar</button><button onclick="eliminarItemCatalogo('funciones', ${f.id}, '${n}')" class="text-red-600 hover:underline font-semibold">Eliminar</button></div></li>`;
                 });
             }
         }
@@ -1634,63 +1061,30 @@
         async function editarItemCatalogo(tipo, id, nombreActual) {
             const nuevoNombre = prompt(`Editar nombre de "${nombreActual}":`, nombreActual);
             if (!nuevoNombre || !nuevoNombre.trim() || nuevoNombre.trim() === nombreActual) return;
-
             const res = await fetch(`${API_BASE}/admin/${tipo}/${id}`, {
                 method: 'PUT',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
+                headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
                 body: JSON.stringify({nombre: nuevoNombre.trim()})
             });
             const data = await res.json();
-            if (res.ok) {
-                await cargarCatalogosCompletos();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo actualizar.");
-            }
+            if (res.ok) { await cargarCatalogosCompletos(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         async function eliminarItemCatalogo(tipo, id, nombre) {
             if (!confirm(`¿Seguro que desea eliminar "${nombre}"?`)) return;
-
-            const res = await fetch(`${API_BASE}/admin/${tipo}/${id}`, {
-                method: 'DELETE',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            const res = await fetch(`${API_BASE}/admin/${tipo}/${id}`, {method: 'DELETE', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             const data = await res.json();
-            if (res.ok) {
-                await cargarCatalogosCompletos();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo eliminar.");
-            }
+            if (res.ok) { await cargarCatalogosCompletos(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         async function verificarEstadoLogin() {
             const loginBox = document.getElementById('caja-login-rrhh');
             const panelBox = document.getElementById('panel-descargas-rrhh');
-
-            if (!tokenAdmin) {
-                loginBox.classList.remove('hidden');
-                panelBox.classList.add('hidden');
-                actualizarBarraSesion();
-                return;
-            }
-
-            if (panelInicializado) {
-                loginBox.classList.add('hidden');
-                panelBox.classList.remove('hidden');
-                actualizarBarraSesion();
-                return;
-            }
+            if (!tokenAdmin) { loginBox.classList.remove('hidden'); panelBox.classList.add('hidden'); actualizarBarraSesion(); return; }
+            if (panelInicializado) { loginBox.classList.add('hidden'); panelBox.classList.remove('hidden'); actualizarBarraSesion(); return; }
 
             try {
-                const res = await fetch(`${API_BASE}/admin/sectores`, {
-                    headers: {'Authorization': 'Bearer ' + tokenAdmin}
-                });
-
+                const res = await fetch(`${API_BASE}/admin/sectores`, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
                 if (res.ok) {
                     configurarBotonesSegunRol();
                     cambiarSubPestanaAdmin('reportes');
@@ -1703,36 +1097,21 @@
                 } else if (res.status === 401 || res.status === 403) {
                     cerrarSesionRRHH();
                 } else {
-                    loginBox.classList.add('hidden');
-                    panelBox.classList.remove('hidden');
-                    actualizarBarraSesion();
+                    loginBox.classList.add('hidden'); panelBox.classList.remove('hidden'); actualizarBarraSesion();
                 }
-            } catch (e) {
-                configurarBotonesSegunRol();
-                loginBox.classList.add('hidden');
-                panelBox.classList.remove('hidden');
-                actualizarBarraSesion();
+            } catch (_) {
+                configurarBotonesSegunRol(); loginBox.classList.add('hidden'); panelBox.classList.remove('hidden'); actualizarBarraSesion();
             }
         }
 
         async function cargarFeriadosWeb() {
-            const res = await fetch(`${API_BASE}/admin/feriados`, {
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            const res = await fetch(`${API_BASE}/admin/feriados`, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
                 const lista = await res.json();
                 const tbody = document.getElementById('tbody-feriados');
-                tbody.innerHTML = lista.length === 0 ? '<tr><td colspan="3" class="p-3 text-center text-slate-400">No hay feriados cargados.</td></tr>' : '';
+                tbody.innerHTML = lista.length ? '' : '<tr><td colspan="3" class="p-3 text-center text-slate-400">No hay feriados cargados.</td></tr>';
                 lista.forEach(f => {
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 font-mono font-bold text-amber-900">${f.fecha_str}</td>
-                            <td class="p-3 font-semibold">${f.descripcion}</td>
-                            <td class="p-3 text-center">
-                                <button onclick="eliminarFeriadoWeb(${f.id})" class="text-red-600 hover:underline text-xs font-bold">Quitar</button>
-                            </td>
-                        </tr>
-                    `;
+                    tbody.innerHTML += `<tr class="hover:bg-slate-50"><td class="p-3 font-mono font-bold text-amber-900">${f.fecha_str}</td><td class="p-3 font-semibold">${f.descripcion}</td><td class="p-3 text-center"><button onclick="eliminarFeriadoWeb(${f.id})" class="text-red-600 hover:underline text-xs font-bold">Quitar</button></td></tr>`;
                 });
             }
         }
@@ -1740,40 +1119,23 @@
         async function agregarFeriadoWeb() {
             const fecha = document.getElementById('feriado-fecha').value;
             const descripcion = document.getElementById('feriado-desc').value.trim();
-            if (!fecha || !descripcion) {
-                alert("Seleccione la fecha y escriba el motivo del feriado/asueto.");
-                return;
-            }
+            if (!fecha || !descripcion) { alert("Seleccione fecha y motivo."); return; }
             const res = await fetch(`${API_BASE}/admin/feriados`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({fecha: fecha, descripcion: descripcion})
+                method: 'POST', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({fecha, descripcion})
             });
             const data = await res.json();
-            if (res.ok) {
-                document.getElementById('feriado-desc').value = '';
-                cargarFeriadosWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo guardar el feriado.");
-            }
+            if (res.ok) { document.getElementById('feriado-desc').value = ''; cargarFeriadosWeb(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         async function eliminarFeriadoWeb(id) {
-            if (!confirm("¿Seguro que desea quitar esta fecha del calendario de feriados?")) return;
-            const res = await fetch(`${API_BASE}/admin/feriados/${id}`, {
-                method: 'DELETE',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            if (!confirm("¿Quitar este feriado?")) return;
+            const res = await fetch(`${API_BASE}/admin/feriados/${id}`, {method: 'DELETE', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) cargarFeriadosWeb();
         }
 
         function toggleHorasManual() {
-            const est = document.getElementById('man-estado').value;
-            document.getElementById('caja-horas-manual').classList.toggle('hidden', est !== 'Presente');
+            document.getElementById('caja-horas-manual').classList.toggle('hidden', document.getElementById('man-estado').value !== 'Presente');
         }
 
         function abrirModalAsistenciaManual(dni, fechaIso, estado, llegada, salida) {
@@ -1784,15 +1146,13 @@
             document.getElementById('man-salida').value = salida || '';
             document.getElementById('man-comentario').value = '';
             toggleHorasManual();
-            const modal = document.getElementById('modal-asistencia-manual');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const m = document.getElementById('modal-asistencia-manual');
+            m.classList.remove('hidden'); m.classList.add('flex');
         }
 
         function cerrarModalAsistenciaManual() {
-            const modal = document.getElementById('modal-asistencia-manual');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            const m = document.getElementById('modal-asistencia-manual');
+            m.classList.add('hidden'); m.classList.remove('flex');
         }
 
         async function guardarAsistenciaManualWeb() {
@@ -1802,116 +1162,66 @@
             const hora_llegada = document.getElementById('man-entrada').value;
             const hora_salida = document.getElementById('man-salida').value;
             const comentario = document.getElementById('man-comentario').value.trim();
-
-            if (!dni || !fecha) {
-                alert("Complete el DNI del agente y la Fecha.");
-                return;
-            }
-            if (!comentario) {
-                alert("Por favor, escriba brevemente el motivo de la modificación para el registro de Auditoría.");
-                document.getElementById('man-comentario').focus();
-                return;
-            }
+            if (!dni || !fecha) { alert("Complete DNI y Fecha."); return; }
+            if (!comentario) { alert("Escriba el motivo para la Auditoría."); document.getElementById('man-comentario').focus(); return; }
 
             const res = await fetch(`${API_BASE}/admin/asistencias/manual`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    dni: dni,
-                    fecha: fecha,
-                    estado: estado,
-                    hora_llegada: hora_llegada,
-                    hora_salida: hora_salida,
-                    comentario: comentario
-                })
+                method: 'POST', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({dni, fecha, estado, hora_llegada, hora_salida, comentario})
             });
             const data = await res.json();
-            if (res.ok) {
-                alert(data.mensaje);
-                cerrarModalAsistenciaManual();
-                verTablaEnVivo();
-            } else {
-                alert(data.detail || "No se pudo guardar la modificación.");
-            }
+            if (res.ok) { alert(data.mensaje); cerrarModalAsistenciaManual(); verTablaEnVivo(); } else alert(data.detail || "Error.");
         }
 
         async function crearItemCatalogo(tipo, inputId) {
             const val = document.getElementById(inputId).value.trim();
             if (!val) return;
             const res = await fetch(`${API_BASE}/admin/${tipo}`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
+                method: 'POST', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
                 body: JSON.stringify({nombre: val})
             });
             const data = await res.json();
-            if (res.ok) {
-                document.getElementById(inputId).value = '';
-                await cargarCatalogosCompletos();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo agregar.");
-            }
+            if (res.ok) { document.getElementById(inputId).value = ''; await cargarCatalogosCompletos(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         function toggleSectorOperador() {
-            const rol = document.getElementById('op-rol').value;
-            document.getElementById('op-sector').classList.toggle('hidden', rol !== 'encargado');
+            document.getElementById('op-sector').classList.toggle('hidden', document.getElementById('op-rol').value !== 'encargado');
         }
 
         async function cargarOperadoresWeb() {
-            const res = await fetch(`${API_BASE}/admin/encargados`, {
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            const res = await fetch(`${API_BASE}/admin/encargados`, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
                 const lista = await res.json();
                 const tbody = document.getElementById('tbody-operadores');
                 tbody.innerHTML = '';
                 lista.forEach(op => {
-                    let etiqueta = "ENCARGADO DE SECTOR";
-                    let color = "bg-slate-100 text-slate-800";
-                    if (op.rol === 'admin') { etiqueta = "ADMINISTRADOR TOTAL"; color = "bg-purple-100 text-purple-800"; }
-                    else if (op.rol === 'carga' || op.rol === 'rrhh') { etiqueta = "REPORTES + CARGA PADRÓN"; color = "bg-emerald-100 text-emerald-800"; }
-                    else if (op.rol === 'reportes') { etiqueta = "SOLO REPORTES (PDF/EXCEL)"; color = "bg-blue-100 text-blue-800"; }
-
-                    const estaActivo = op.activo !== false;
-                    const badgeEstado = estaActivo
-                        ? `<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-bold">Activo</span>`
-                        : `<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold">Bloqueado</span>`;
-
+                    let etq = "ENCARGADO", color = "bg-slate-100 text-slate-800";
+                    if (op.rol === 'admin') { etq = "ADMIN TOTAL"; color = "bg-purple-100 text-purple-800"; }
+                    else if (op.rol === 'carga' || op.rol === 'rrhh') { etq = "CARGA + REPORTES"; color = "bg-emerald-100 text-emerald-800"; }
+                    else if (op.rol === 'reportes') { etq = "SOLO REPORTES"; color = "bg-blue-100 text-blue-800"; }
+                    const activo = op.activo !== false;
+                    const badge = activo ? `<span class="bg-green-100 text-green-800 px-2 py-0.5 rounded text-xs font-bold">Activo</span>` : `<span class="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold">Bloqueado</span>`;
                     tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50 ${!estaActivo ? 'opacity-60 bg-red-50/30' : ''}">
+                        <tr class="hover:bg-slate-50 ${!activo ? 'opacity-60 bg-red-50/30' : ''}">
                             <td class="p-3 font-bold">${op.nombre_completo}</td>
                             <td class="p-3 font-mono text-xs">${op.usuario}</td>
-                            <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${color}">${etiqueta}</span></td>
+                            <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-bold ${color}">${etq}</span></td>
                             <td class="p-3 text-xs">${op.sector_nombre}</td>
-                            <td class="p-3">${badgeEstado}</td>
+                            <td class="p-3">${badge}</td>
                             <td class="p-3 text-center space-x-1">
                                 <button onclick="cambiarClaveOperadorWeb(${op.id}, '${op.usuario}')" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold px-2.5 py-1 rounded text-xs">Cambiar Clave</button>
-                                <button onclick="cambiarEstadoOperadorWeb(${op.id}, '${op.usuario}')" class="${estaActivo ? 'bg-red-100 hover:bg-red-200 text-red-800' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
-                                    ${estaActivo ? 'Bloquear' : 'Activar'}
-                                </button>
+                                <button onclick="cambiarEstadoOperadorWeb(${op.id}, '${op.usuario}')" class="${activo ? 'bg-red-100 hover:bg-red-200 text-red-800' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">${activo ? 'Bloquear' : 'Activar'}</button>
                             </td>
-                        </tr>
-                    `;
+                        </tr>`;
                 });
             }
         }
 
         async function cambiarClaveOperadorWeb(id, usuario) {
-            const nueva = prompt(`Ingrese la nueva contraseña para el usuario '${usuario}':`);
+            const nueva = prompt(`Nueva contraseña para '${usuario}':`);
             if (!nueva || !nueva.trim()) return;
             const res = await fetch(`${API_BASE}/admin/encargados/${id}/password`, {
-                method: 'PUT',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
+                method: 'PUT', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
                 body: JSON.stringify({nueva_password: nueva.trim()})
             });
             const data = await res.json();
@@ -1919,18 +1229,10 @@
         }
 
         async function cambiarEstadoOperadorWeb(id, usuario) {
-            if (!confirm(`¿Desea cambiar el estado de acceso (Bloquear / Activar) del usuario '${usuario}'?`)) return;
-            const res = await fetch(`${API_BASE}/admin/encargados/${id}/estado`, {
-                method: 'PUT',
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            if (!confirm(`¿Cambiar estado (Bloquear / Activar) de '${usuario}'?`)) return;
+            const res = await fetch(`${API_BASE}/admin/encargados/${id}/estado`, {method: 'PUT', headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             const data = await res.json();
-            if (res.ok) {
-                cargarOperadoresWeb();
-                alert(data.mensaje);
-            } else {
-                alert(data.detail || "No se pudo cambiar el estado.");
-            }
+            if (res.ok) { cargarOperadoresWeb(); alert(data.mensaje); } else alert(data.detail || "Error.");
         }
 
         async function crearOperadorWeb() {
@@ -1939,55 +1241,28 @@
             const password = document.getElementById('op-pass').value.trim();
             const rol = document.getElementById('op-rol').value;
             const sector_id = parseInt(document.getElementById('op-sector').value);
-
-            if (!nombre_completo || !usuario || !password) {
-                alert("Complete Nombre y Apellido, Usuario y Contraseña.");
-                return;
-            }
+            if (!nombre_completo || !usuario || !password) { alert("Complete Nombre, Usuario y Contraseña."); return; }
 
             const res = await fetch(`${API_BASE}/admin/encargados`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    nombre_completo: nombre_completo,
-                    usuario: usuario,
-                    password: password,
-                    rol: rol,
-                    sector_id: rol === 'encargado' ? sector_id : null
-                })
+                method: 'POST', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre_completo, usuario, password, rol, sector_id: rol === 'encargado' ? sector_id : null})
             });
             const data = await res.json();
             if (res.ok) {
                 alert(data.mensaje);
-                document.getElementById('op-nombre').value = '';
-                document.getElementById('op-usuario').value = '';
-                document.getElementById('op-pass').value = '';
+                ['op-nombre', 'op-usuario', 'op-pass'].forEach(id => document.getElementById(id).value = '');
                 cargarOperadoresWeb();
-            } else {
-                alert(data.detail || "No se pudo crear el usuario.");
-            }
+            } else alert(data.detail || "Error.");
         }
 
         async function cargarAuditoriaWeb() {
-            const res = await fetch(`${API_BASE}/admin/auditoria`, {
-                headers: {'Authorization': 'Bearer ' + tokenAdmin}
-            });
+            const res = await fetch(`${API_BASE}/admin/auditoria`, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
                 const logs = await res.json();
                 const tbody = document.getElementById('tbody-auditoria');
-                tbody.innerHTML = logs.length === 0 ? '<tr><td colspan="4" class="p-4 text-center text-slate-400">Sin movimientos registrados aún.</td></tr>' : '';
+                tbody.innerHTML = logs.length ? '' : '<tr><td colspan="4" class="p-4 text-center text-slate-400">Sin movimientos registrados aún.</td></tr>';
                 logs.forEach(l => {
-                    tbody.innerHTML += `
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-3 font-mono whitespace-nowrap">${l.fecha_hora}</td>
-                            <td class="p-3"><b>${l.nombre_operador}</b> <span class="text-slate-400">(${l.usuario})</span></td>
-                            <td class="p-3"><span class="bg-emerald-100 text-emerald-900 font-bold px-2 py-0.5 rounded">${l.accion}</span></td>
-                            <td class="p-3 text-slate-700">${l.detalle}</td>
-                        </tr>
-                    `;
+                    tbody.innerHTML += `<tr class="hover:bg-slate-50"><td class="p-3 font-mono whitespace-nowrap">${l.fecha_hora}</td><td class="p-3"><b>${l.nombre_operador}</b> <span class="text-slate-400">(${l.usuario})</span></td><td class="p-3"><span class="bg-emerald-100 text-emerald-900 font-bold px-2 py-0.5 rounded">${l.accion}</span></td><td class="p-3 text-slate-700">${l.detalle}</td></tr>`;
                 });
             }
         }
@@ -1996,47 +1271,28 @@
             const archivo = event.target.files[0];
             if (!archivo) return;
             const lector = new FileReader();
-            lector.onload = function(e) {
-                document.getElementById('texto-csv-masivo').value = e.target.result;
-            };
+            lector.onload = e => { document.getElementById('texto-csv-masivo').value = e.target.result; };
             lector.readAsText(archivo, 'UTF-8');
         }
 
         async function ejecutarImportacionMasiva() {
             const texto = document.getElementById('texto-csv-masivo').value.trim();
-            if (!texto) {
-                alert("Pegue las filas desde Excel o seleccione un archivo CSV.");
-                return;
-            }
+            if (!texto) { alert("Pegue las filas o seleccione un CSV."); return; }
             const res = await fetch(`${API_BASE}/admin/importar-masivo`, {
-                method: 'POST',
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
+                method: 'POST', headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
                 body: JSON.stringify({csv_texto: texto})
             });
             const data = await res.json();
-            if (res.ok) {
-                alert(data.mensaje);
-                document.getElementById('texto-csv-masivo').value = '';
-                await cargarCatalogosCompletos();
-                cargarEmpleadosWeb();
-            } else {
-                alert("Error en importación: " + (data.detail || "Verifique el formato"));
-            }
+            if (res.ok) { alert(data.mensaje); document.getElementById('texto-csv-masivo').value = ''; await cargarCatalogosCompletos(); cargarEmpleadosWeb(); }
+            else alert("Error: " + (data.detail || "Verifique el formato"));
         }
 
         function seleccionarPeriodo(tipo) {
             const hoy = new Date();
-            let desde = new Date();
-            let hasta = new Date();
-
-            if (tipo === 'semana') {
-                desde.setDate(hoy.getDate() - 7);
-            } else if (tipo === 'mes_actual') {
+            let desde = new Date(), hasta = new Date();
+            if (tipo === 'semana') desde.setDate(hoy.getDate() - 7);
+            else if (tipo === 'mes_actual') {
                 desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-                hasta = hoy;
                 document.getElementById('mes-liquidacion').value = String(hoy.getMonth() + 1).padStart(2, '0');
                 document.getElementById('anio-liquidacion').value = String(hoy.getFullYear());
             } else if (tipo === 'mes_anterior') {
@@ -2045,174 +1301,123 @@
                 document.getElementById('mes-liquidacion').value = String(desde.getMonth() + 1).padStart(2, '0');
                 document.getElementById('anio-liquidacion').value = String(desde.getFullYear());
             }
-
             document.getElementById('fecha-desde').value = obtenerFechaLocalISO(desde);
             document.getElementById('fecha-hasta').value = obtenerFechaLocalISO(hasta);
-            
-            if (!document.getElementById('contenedor-tabla-vivo').classList.contains('hidden')) {
-                verTablaEnVivo();
-            }
+            if (!document.getElementById('contenedor-tabla-vivo').classList.contains('hidden')) verTablaEnVivo();
         }
 
         function verFotoGrande(src, nombre, dni, fecha, tipoHora) {
-            document.getElementById('titulo-modal-foto').innerText = nombre + " (DNI: " + dni + ")";
-            document.getElementById('subtitulo-modal-foto').innerText = "Fecha: " + fecha + " | " + tipoHora;
+            document.getElementById('titulo-modal-foto').innerText = `${nombre} (DNI: ${dni})`;
+            document.getElementById('subtitulo-modal-foto').innerText = `Fecha: ${fecha} | ${tipoHora}`;
             document.getElementById('img-modal-foto').src = src;
-            const modal = document.getElementById('modal-foto');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            const m = document.getElementById('modal-foto');
+            m.classList.remove('hidden'); m.classList.add('flex');
         }
 
         function cerrarModalFoto() {
-            const modal = document.getElementById('modal-foto');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            const m = document.getElementById('modal-foto');
+            m.classList.add('hidden'); m.classList.remove('flex');
         }
 
         async function verTablaEnVivo() {
             const desde = document.getElementById('fecha-desde').value || obtenerFechaLocalISO(new Date());
-            let hasta = document.getElementById('fecha-hasta').value;
-            if (!hasta) {
-                hasta = obtenerFechaLocalISO(new Date());
-                document.getElementById('fecha-hasta').value = hasta;
-            }
-            const secFiltro = document.getElementById('filtro-sector').value;
-            const dniFiltro = document.getElementById('filtro-dni').value.trim();
+            const hasta = document.getElementById('fecha-hasta').value || obtenerFechaLocalISO(new Date());
+            document.getElementById('fecha-hasta').value = hasta;
+            const sec = document.getElementById('filtro-sector').value;
+            const dni = document.getElementById('filtro-dni').value.trim();
 
             let url = `${API_BASE}/admin/asistencias/${desde}?hasta=${hasta}`;
-            if (secFiltro) url += `&sector_id=${secFiltro}`;
-            if (dniFiltro) url += `&dni=${encodeURIComponent(dniFiltro)}`;
+            if (sec) url += `&sector_id=${sec}`;
+            if (dni) url += `&dni=${encodeURIComponent(dni)}`;
 
-            const res = await fetch(url, { headers: {'Authorization': 'Bearer ' + tokenAdmin} });
+            const res = await fetch(url, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
                 const datos = await res.json();
                 const tbody = document.getElementById('tbody-vivo');
-                tbody.innerHTML = datos.length === 0 
-                    ? '<tr><td colspan="8" class="p-6 text-center text-slate-500">No hay asistencias registradas en ese rango de fechas.</td></tr>' 
-                    : '';
-                
+                tbody.innerHTML = datos.length ? '' : '<tr><td colspan="8" class="p-6 text-center text-slate-500">No hay asistencias en ese rango.</td></tr>';
                 datos.sort((a, b) => (a.sector || '').localeCompare(b.sector || ''));
                 let sectorActual = null;
-                const puedeCorregir = (rolActual === 'admin' || rolActual === 'carga' || rolActual === 'rrhh');
+                const puedeCorregir = ['admin', 'carga', 'rrhh'].includes(rolActual);
 
                 datos.forEach(a => {
                     if (a.sector !== sectorActual) {
                         sectorActual = a.sector;
-                        tbody.innerHTML += `
-                            <tr class="bg-emerald-50/90 border-y border-emerald-200">
-                                <td colspan="8" class="p-2.5 font-extrabold text-green-900 uppercase tracking-wider text-xs">
-                                    SECTOR: ${sectorActual}
-                                </td>
-                            </tr>
-                        `;
+                        tbody.innerHTML += `<tr class="bg-emerald-50/90 border-y border-emerald-200"><td colspan="8" class="p-2.5 font-extrabold text-green-900 uppercase tracking-wider text-xs">SECTOR: ${sectorActual}</td></tr>`;
                     }
-
-                    const btnFotoIn = a.foto_llegada 
-                        ? `<button onclick="verFotoGrande('${a.foto_llegada}', '${a.nombre}', '${a.dni}', '${a.fecha}', 'Entrada: ${a.hora_llegada}')" class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded text-xs font-bold hover:bg-emerald-200 mr-1">Ver Entrada</button>`
-                        : `<span class="text-xs text-slate-400 mr-1">Sin foto</span>`;
-                    const btnFotoOut = a.foto_salida 
-                        ? `<button onclick="verFotoGrande('${a.foto_salida}', '${a.nombre}', '${a.dni}', '${a.fecha}', 'Salida: ${a.hora_salida}')" class="bg-orange-100 text-orange-800 px-2.5 py-1 rounded text-xs font-bold hover:bg-orange-200 mr-1">Ver Salida</button>`
-                        : ``;
-                    const btnCorregir = puedeCorregir
-                        ? `<button onclick="abrirModalAsistenciaManual('${a.dni || ''}', '${a.fecha_iso || ''}', '${a.estado}', '${a.hora_llegada || ''}', '${a.hora_salida || ''}')" class="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2.5 py-1 rounded text-xs font-bold">Corregir</button>`
-                        : ``;
-
-                    const cuilLimpio = (a.legajo || '').toString().replace(/[^0-9]/g, '');
-                    const pcInTxt = a.terminal_entrada ? `<br><span class="text-[11px] text-slate-400">${a.terminal_entrada}</span>` : '';
-                    const pcOutTxt = a.terminal_salida ? `<br><span class="text-[11px] text-slate-400">${a.terminal_salida}</span>` : '';
+                    const btnIn = a.foto_llegada ? `<button onclick="verFotoGrande('${a.foto_llegada}', '${a.nombre}', '${a.dni}', '${a.fecha}', 'Entrada: ${a.hora_llegada}')" class="bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded text-xs font-bold hover:bg-emerald-200 mr-1">Ver Entrada</button>` : `<span class="text-xs text-slate-400 mr-1">Sin foto</span>`;
+                    const btnOut = a.foto_salida ? `<button onclick="verFotoGrande('${a.foto_salida}', '${a.nombre}', '${a.dni}', '${a.fecha}', 'Salida: ${a.hora_salida}')" class="bg-orange-100 text-orange-800 px-2.5 py-1 rounded text-xs font-bold hover:bg-orange-200 mr-1">Ver Salida</button>` : '';
+                    const btnCor = puedeCorregir ? `<button onclick="abrirModalAsistenciaManual('${a.dni || ''}', '${a.fecha_iso || ''}', '${a.estado}', '${a.hora_llegada || ''}', '${a.hora_salida || ''}')" class="bg-blue-100 hover:bg-blue-200 text-blue-800 px-2.5 py-1 rounded text-xs font-bold">Corregir</button>` : '';
+                    const cuil = (a.legajo || '').toString().replace(/[^0-9]/g, '');
+                    const pcIn = a.terminal_entrada ? `<br><span class="text-[11px] text-slate-400">${a.terminal_entrada}</span>` : '';
+                    const pcOut = a.terminal_salida ? `<br><span class="text-[11px] text-slate-400">${a.terminal_salida}</span>` : '';
 
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-50">
                             <td class="p-3.5 font-mono text-xs">${a.fecha}</td>
-                            <td class="p-3.5 font-mono"><b>${a.dni || 'Sin DNI'}</b><br><span class="text-xs text-slate-500">CUIL: ${cuilLimpio || '-'}</span></td>
+                            <td class="p-3.5 font-mono"><b>${a.dni || 'Sin DNI'}</b><br><span class="text-xs text-slate-500">CUIL: ${cuil || '-'}</span></td>
                             <td class="p-3.5 font-bold text-slate-800">${a.nombre}</td>
                             <td class="p-3.5 text-xs font-semibold text-green-800">${a.sector}</td>
-                            <td class="p-3.5"><span class="text-emerald-700 font-bold">${a.hora_llegada || '-'}</span><br><span class="text-xs text-slate-500">Sale 6hs: ${a.salida_estimada || '-'}</span>${pcInTxt}</td>
-                            <td class="p-3.5 text-orange-600 font-semibold">${a.hora_salida || (a.en_curso ? 'Trabajando...' : '-')}${pcOutTxt}</td>
+                            <td class="p-3.5"><span class="text-emerald-700 font-bold">${a.hora_llegada || '-'}</span><br><span class="text-xs text-slate-500">Sale 6hs: ${a.salida_estimada || '-'}</span>${pcIn}</td>
+                            <td class="p-3.5 text-orange-600 font-semibold">${a.hora_salida || (a.en_curso ? 'Trabajando...' : '-')}${pcOut}</td>
                             <td class="p-3.5 font-bold ${a.en_curso ? 'text-blue-700' : 'text-emerald-800'}">${a.estado !== 'Presente' ? a.estado : a.tiempo_trabajado}</td>
-                            <td class="p-3.5 text-center whitespace-nowrap">${btnFotoIn}${btnFotoOut}${btnCorregir}</td>
-                        </tr>
-                    `;
+                            <td class="p-3.5 text-center whitespace-nowrap">${btnIn}${btnOut}${btnCor}</td>
+                        </tr>`;
                 });
                 document.getElementById('contenedor-tabla-vivo').classList.remove('hidden');
             }
         }
 
         async function descargarPDFAdmin() {
-            const desde = document.getElementById('fecha-desde').value || obtenerFechaLocalISO(new Date());
-            let hasta = document.getElementById('fecha-hasta').value;
-            if (!hasta) {
-                hasta = obtenerFechaLocalISO(new Date());
-                document.getElementById('fecha-hasta').value = hasta;
-            }
+            const d = document.getElementById('fecha-desde').value || obtenerFechaLocalISO(new Date());
+            const h = document.getElementById('fecha-hasta').value || obtenerFechaLocalISO(new Date());
             const sec = document.getElementById('filtro-sector').value;
             const dni = document.getElementById('filtro-dni').value.trim();
-
-            let url = `${API_BASE}/admin/reporte_pdf?fecha=${desde}&hasta=${hasta}`;
+            let url = `${API_BASE}/admin/reporte_pdf?fecha=${d}&hasta=${h}`;
             if (sec) url += `&sector_id=${sec}`;
             if (dni) url += `&dni=${encodeURIComponent(dni)}`;
-
-            const res = await fetch(url, { headers: {'Authorization': 'Bearer ' + tokenAdmin} });
+            const res = await fetch(url, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
-                const blob = await res.blob();
                 const link = document.createElement('a');
-                link.href = window.URL.createObjectURL(blob);
-                link.download = `Reporte_Tarja_Por_Sectores_${desde}_al_${hasta}.pdf`;
+                link.href = window.URL.createObjectURL(await res.blob());
+                link.download = `Reporte_Tarja_Por_Sectores_${d}_al_${h}.pdf`;
                 link.click();
-            } else {
-                alert("No hay asistencias registradas en ese rango de fechas para generar el PDF.");
-            }
+            } else alert("No hay asistencias en ese rango para generar el PDF.");
         }
 
         async function descargarExcelDiario() {
             const d = document.getElementById('fecha-desde').value || obtenerFechaLocalISO(new Date());
-            let h = document.getElementById('fecha-hasta').value;
-            if (!h) {
-                h = obtenerFechaLocalISO(new Date());
-                document.getElementById('fecha-hasta').value = h;
-            }
+            const h = document.getElementById('fecha-hasta').value || obtenerFechaLocalISO(new Date());
             const sec = document.getElementById('filtro-sector').value;
             const dni = document.getElementById('filtro-dni').value.trim();
-
             let url = `${API_BASE}/rrhh/exportar-diario?desde=${d}&hasta=${h}`;
             if (sec) url += `&sector_id=${sec}`;
             if (dni) url += `&dni=${encodeURIComponent(dni)}`;
-
-            const res = await fetch(url, { headers: {'Authorization': 'Bearer ' + tokenAdmin} });
+            const res = await fetch(url, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
-                const blob = await res.blob();
                 const link = document.createElement('a');
-                link.href = window.URL.createObjectURL(blob);
+                link.href = window.URL.createObjectURL(await res.blob());
                 link.download = `Datos_Asistencia_${d}_al_${h}.csv`;
                 link.click();
-            } else {
-                alert("Error al exportar los datos de los días seleccionados.");
-            }
+            } else alert("Error al exportar.");
         }
 
         async function descargarExcelMensual() {
             const mes = document.getElementById('mes-liquidacion').value;
             const anio = document.getElementById('anio-liquidacion').value;
-            const fechaPrimerDiaMes = `${anio}-${mes}-01`;
             const sec = document.getElementById('filtro-sector').value;
-
-            let url = `${API_BASE}/rrhh/exportar-mensual-hacienda?desde=${fechaPrimerDiaMes}`;
+            let url = `${API_BASE}/rrhh/exportar-mensual-hacienda?desde=${anio}-${mes}-01`;
             if (sec) url += `&sector_id=${sec}`;
-
-            const res = await fetch(url, { headers: {'Authorization': 'Bearer ' + tokenAdmin} });
+            const res = await fetch(url, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
-                const blob = await res.blob();
                 const link = document.createElement('a');
-                link.href = window.URL.createObjectURL(blob);
+                link.href = window.URL.createObjectURL(await res.blob());
                 link.download = `Reporte_Mensual_${mes}_${anio}.csv`;
                 link.click();
-            } else {
-                alert("Error al descargar el Reporte Mensual.");
-            }
+            } else alert("Error al descargar el Reporte Mensual.");
         }
 
         async function cargarEmpleadosWeb() {
-            const res = await fetch(`${API_BASE}/admin/empleados`, { headers: {'Authorization': 'Bearer ' + tokenAdmin} });
+            const res = await fetch(`${API_BASE}/admin/empleados`, {headers: {'Authorization': 'Bearer ' + tokenAdmin}});
             if (res.ok) {
                 listaEmpleadosGlobal = await res.json();
                 document.getElementById('contador-empleados').innerText = `Total registrados: ${listaEmpleadosGlobal.length} agentes`;
@@ -2224,33 +1429,27 @@
             const tbody = document.getElementById('tbody-empleados');
             tbody.innerHTML = '';
             lista.forEach(emp => {
-                const cuilLimpio = (emp.legajo || '').toString().replace(/[^0-9]/g, '');
+                const cuil = (emp.legajo || '').toString().replace(/[^0-9]/g, '');
                 tbody.innerHTML += `
                     <tr class="hover:bg-slate-50">
                         <td class="p-3 font-mono font-bold ${emp.dni ? 'text-green-800' : 'text-red-500'}">${emp.dni || 'Falta DNI'}</td>
-                        <td class="p-3 font-mono">${cuilLimpio}</td>
+                        <td class="p-3 font-mono">${cuil}</td>
                         <td class="p-3 font-semibold text-slate-800">${emp.nombre_completo}</td>
                         <td class="p-3 text-xs"><b>${emp.secretaria || 'GOBIERNO'}</b><br><span class="text-slate-500">${emp.sector_nombre}</span></td>
                         <td class="p-3 text-xs font-medium">${emp.funcion || 'ADMINISTRATIVA'}</td>
-                        <td class="p-3 text-center">
-                            <button onclick='cargarParaEditar(${JSON.stringify(emp)})' class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1 rounded-lg font-bold text-xs">
-                                Editar
-                            </button>
-                        </td>
-                    </tr>
-                `;
+                        <td class="p-3 text-center"><button onclick='cargarParaEditar(${JSON.stringify(emp)})' class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-3 py-1 rounded-lg font-bold text-xs">Editar</button></td>
+                    </tr>`;
             });
         }
 
         function filtrarEmpleadosWeb() {
             const q = document.getElementById('buscar-emp-web').value.toLowerCase();
-            const filtrados = listaEmpleadosGlobal.filter(e => 
-                (e.dni || '').toLowerCase().includes(q) || 
-                e.nombre_completo.toLowerCase().includes(q) || 
+            renderizarEmpleadosWeb(listaEmpleadosGlobal.filter(e =>
+                (e.dni || '').toLowerCase().includes(q) ||
+                e.nombre_completo.toLowerCase().includes(q) ||
                 (e.legajo || '').toLowerCase().includes(q) ||
                 (e.sector_nombre || '').toLowerCase().includes(q)
-            );
-            renderizarEmpleadosWeb(filtrados);
+            ));
         }
 
         function cargarParaEditar(emp) {
@@ -2269,11 +1468,7 @@
         }
 
         function cancelarEdicionEmpleado() {
-            document.getElementById('emp-id-edit').value = '';
-            document.getElementById('emp-nombre').value = '';
-            document.getElementById('emp-dni').value = '';
-            document.getElementById('emp-legajo').value = '';
-            document.getElementById('emp-comentario').value = '';
+            ['emp-id-edit', 'emp-nombre', 'emp-dni', 'emp-legajo', 'emp-comentario'].forEach(id => document.getElementById(id).value = '');
             document.getElementById('caja-motivo-emp').classList.add('hidden');
             document.getElementById('btn-cancelar-emp').classList.add('hidden');
             document.getElementById('btn-guardar-emp').innerText = "Guardar Agente en Padrón";
@@ -2281,7 +1476,7 @@
 
         async function guardarEmpleadoWeb() {
             const idEdit = document.getElementById('emp-id-edit').value;
-            const nombre = document.getElementById('emp-nombre').value.trim();
+            const nombre_completo = document.getElementById('emp-nombre').value.trim();
             const dni = document.getElementById('emp-dni').value.trim().replace(/[^0-9]/g, '');
             const legajo = document.getElementById('emp-legajo').value.trim().replace(/[^0-9]/g, '');
             const sector_id = parseInt(document.getElementById('emp-sector').value);
@@ -2289,46 +1484,18 @@
             const funcion = document.getElementById('emp-funcion').value || 'ADMINISTRATIVA';
             const comentario = document.getElementById('emp-comentario').value.trim();
 
-            if (!nombre || !dni || !legajo || !sector_id) {
-                alert("Complete Apellido y Nombre, DNI, CUIL y Sector.");
-                return;
-            }
+            if (!nombre_completo || !dni || !legajo || !sector_id) { alert("Complete Nombre, DNI, CUIL y Sector."); return; }
+            if (idEdit && !comentario) { alert("Indique brevemente el motivo de la modificación."); document.getElementById('emp-comentario').focus(); return; }
 
-            if (idEdit && !comentario) {
-                alert("Por favor, indique brevemente el motivo por el cual modifica los datos del agente.");
-                document.getElementById('emp-comentario').focus();
-                return;
-            }
-
-            const url = idEdit ? `${API_BASE}/admin/empleados/${idEdit}` : `${API_BASE}/admin/empleados`;
-            const metodo = idEdit ? 'PUT' : 'POST';
-
-            const res = await fetch(url, {
-                method: metodo,
-                headers: {
-                    'Authorization': 'Bearer ' + tokenAdmin,
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    nombre_completo: nombre,
-                    dni: dni,
-                    legajo: legajo,
-                    sector_id: sector_id,
-                    secretaria: secretaria,
-                    funcion: funcion,
-                    comentario: comentario
-                })
+            const res = await fetch(idEdit ? `${API_BASE}/admin/empleados/${idEdit}` : `${API_BASE}/admin/empleados`, {
+                method: idEdit ? 'PUT' : 'POST',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin, 'Content-Type': 'application/json'},
+                body: JSON.stringify({nombre_completo, dni, legajo, sector_id, secretaria, funcion, comentario})
             });
             const data = await res.json();
-
-            if (res.ok) {
-                alert(data.mensaje);
-                cancelarEdicionEmpleado();
-                cargarEmpleadosWeb();
-            } else {
-                alert("Error: " + (data.detail || "No se pudo guardar"));
-            }
+            if (res.ok) { alert(data.mensaje); cancelarEdicionEmpleado(); cargarEmpleadosWeb(); }
+            else alert("Error: " + (data.detail || "No se pudo guardar"));
         }
     </script>
-</body> 
+</body>
 </html>

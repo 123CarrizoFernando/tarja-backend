@@ -1,22 +1,21 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, HTMLResponse, StreamingResponse, FileResponse
+from fastapi.responses import Response, StreamingResponse, FileResponse
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
-from sqlalchemy import extract, func, text
+from sqlalchemy import func, text
 from datetime import date, datetime, timedelta, timezone
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 from typing import List
 
-import base64
-import requests
 import os
 import io
 import csv
 import re
 import calendar
 import secrets
+import math
 
 from pydantic import BaseModel
 from reportlab.lib.pagesizes import A4
@@ -42,7 +41,9 @@ with engine.connect() as conn:
         conn.execute(text("ALTER TABLE encargados ADD COLUMN IF NOT EXISTS nombre_completo TEXT"))
         conn.execute(text("ALTER TABLE encargados ADD COLUMN IF NOT EXISTS activo BOOLEAN DEFAULT TRUE"))
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS tipo TEXT DEFAULT 'PC'"))
-        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS sector_nombre TEXT"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS sector_nombre TEXT DEFAULT 'General'"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS codigo_activacion TEXT"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS activada BOOLEAN DEFAULT TRUE"))
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ip_registro TEXT"))
         conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ultima_ip TEXT"))
         conn.commit()
@@ -78,7 +79,6 @@ def limpiar_solo_numeros(valor: str | None) -> str:
     return re.sub(r'[^0-9]', '', str(valor))
 
 def obtener_ip_cliente(request: Request) -> str:
-    """Obtiene la IP pública real del dispositivo (PC o Celular) atravesando el proxy de Render."""
     x_forwarded = request.headers.get("x-forwarded-for")
     if x_forwarded:
         return x_forwarded.split(",")[0].strip()
@@ -86,6 +86,26 @@ def obtener_ip_cliente(request: Request) -> str:
     if x_real:
         return x_real.strip()
     return request.client.host if request.client else "desconocida"
+
+def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radio_tierra = 6371000.0
+    phi1 = math.radians(lat1)
+    phi2 = math.radians(lat2)
+    d_phi = math.radians(lat2 - lat1)
+    d_lambda = math.radians(lon2 - lon1)
+    a = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * (math.sin(d_lambda / 2.0) ** 2)
+    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+    return radio_tierra * c
+
+def generar_codigo_unico(db: Session) -> str:
+    for _ in range(30):
+        cod = str(secrets.randbelow(900000) + 100000)
+        existe = db.query(models.TerminalAutorizada).filter(
+            models.TerminalAutorizada.codigo_activacion == cod
+        ).first()
+        if not existe:
+            return cod
+    return str(secrets.randbelow(900000) + 100000)
 
 def registrar_auditoria(db: Session, usuario_obj: models.Encargado, accion: str, detalle: str):
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
@@ -125,7 +145,7 @@ def obtener_usuario_actual(token: str = Depends(oauth2_scheme), db: Session = De
             raise credentials_exception
     except JWTError:
         raise credentials_exception
-    
+
     usuario = db.query(models.Encargado).filter(models.Encargado.usuario == username).first()
     if usuario is None:
         raise credentials_exception
@@ -133,9 +153,6 @@ def obtener_usuario_actual(token: str = Depends(oauth2_scheme), db: Session = De
         raise HTTPException(status_code=403, detail="Su cuenta de usuario ha sido desactivada por el Administrador.")
     return usuario
 
-# =====================================================================
-# LOS 3 NIVELES DE PERMISOS SEGÚN ROL
-# =====================================================================
 def obtener_permiso_reportes(usuario_actual: models.Encargado = Depends(obtener_usuario_actual)):
     if usuario_actual.rol not in ["admin", "carga", "reportes", "rrhh"]:
         raise HTTPException(status_code=403, detail="Acceso denegado: No tiene permisos para visualizar reportes.")
@@ -151,24 +168,16 @@ def obtener_admin_total(usuario_actual: models.Encargado = Depends(obtener_usuar
         raise HTTPException(status_code=403, detail="Acceso denegado: Función exclusiva del Administrador Total.")
     return usuario_actual
 
-# --- FUNCIÓN CALCULADORA DE TIEMPOS Y JORNADA DE 6 HORAS ---
 def calcular_tiempos_jornada(hora_llegada_str: str | None, hora_salida_str: str | None = None, fecha_registro: date | None = None, horas_exigidas: int = 6):
     if not hora_llegada_str:
-        return {
-            "trabajado_str": "00h 00m",
-            "salida_estimada": "--:--",
-            "minutos_totales": 0,
-            "en_curso": False,
-            "cumplio_jornada": False
-        }
+        return {"trabajado_str": "00h 00m", "salida_estimada": "--:--", "minutos_totales": 0, "en_curso": False, "cumplio_jornada": False}
     try:
         ahora = obtener_ahora_arg()
         h_in, m_in = map(int, hora_llegada_str.split(":"))
         dt_ingreso = ahora.replace(hour=h_in, minute=m_in, second=0, microsecond=0)
-        
         dt_salida_estimada = dt_ingreso + timedelta(hours=horas_exigidas)
         salida_estimada_str = dt_salida_estimada.strftime("%H:%M")
-        
+
         en_curso = False
         if hora_salida_str:
             h_out, m_out = map(int, hora_salida_str.split(":"))
@@ -178,20 +187,13 @@ def calcular_tiempos_jornada(hora_llegada_str: str | None, hora_salida_str: str 
                 dt_fin = ahora
                 en_curso = True
             else:
-                return {
-                    "trabajado_str": "Sin salida",
-                    "salida_estimada": salida_estimada_str,
-                    "minutos_totales": 0,
-                    "en_curso": False,
-                    "cumplio_jornada": False
-                }
+                return {"trabajado_str": "Sin salida", "salida_estimada": salida_estimada_str, "minutos_totales": 0, "en_curso": False, "cumplio_jornada": False}
 
         diferencia = dt_fin - dt_ingreso
         segundos = max(0, int(diferencia.total_seconds()))
         minutos_totales = segundos // 60
         horas = minutos_totales // 60
         minutos = minutos_totales % 60
-
         return {
             "trabajado_str": f"{horas:02d}h {minutos:02d}m",
             "salida_estimada": salida_estimada_str,
@@ -200,13 +202,7 @@ def calcular_tiempos_jornada(hora_llegada_str: str | None, hora_salida_str: str 
             "cumplio_jornada": minutos_totales >= (horas_exigidas * 60)
         }
     except Exception:
-        return {
-            "trabajado_str": "00h 00m",
-            "salida_estimada": "--:--",
-            "minutos_totales": 0,
-            "en_curso": False,
-            "cumplio_jornada": False
-        }
+        return {"trabajado_str": "00h 00m", "salida_estimada": "--:--", "minutos_totales": 0, "en_curso": False, "cumplio_jornada": False}
 
 # ==========================================
 # ESQUEMAS
@@ -220,8 +216,17 @@ class FeriadoNuevo(BaseModel):
 
 class TerminalNueva(BaseModel):
     nombre: str
-    tipo: str = "PC" # "PC" o "CELULAR"
-    sector_nombre: str | None = None
+    tipo: str = "PC"  # "PC" o "CELULAR"
+    sector_nombre: str = "General"
+
+class ActivarEquipoRequest(BaseModel):
+    codigo: str
+
+class ZonaGPSNueva(BaseModel):
+    nombre: str
+    latitud: float
+    longitud: float
+    radio_metros: int = 70
 
 class AsistenciaManualAdmin(BaseModel):
     dni: str
@@ -255,6 +260,8 @@ class FichajeKioscoRequest(BaseModel):
     tipo: str
     foto_base64: str | None = None
     terminal_token: str | None = None
+    latitud: float | None = None
+    longitud: float | None = None
 
 class ImportacionMasivaTexto(BaseModel):
     csv_texto: str
@@ -281,19 +288,15 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
             headers={"WWW-Authenticate": "Bearer"},
         )
     if getattr(usuario, "activo", True) is False:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Esta cuenta de usuario se encuentra bloqueada por el Administrador.",
-        )
-    
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        raise HTTPException(status_code=403, detail="Esta cuenta de usuario se encuentra bloqueada por el Administrador.")
+
     access_token = create_access_token(
-        data={"sub": usuario.usuario}, expires_delta=access_token_expires
+        data={"sub": usuario.usuario},
+        expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    
     return {
-        "access_token": access_token, 
-        "token_type": "bearer", 
+        "access_token": access_token,
+        "token_type": "bearer",
         "sector_id": usuario.sector_id,
         "rol": usuario.rol,
         "usuario": usuario.usuario,
@@ -301,23 +304,60 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     }
 
 # ==========================================
-# EQUIPOS HABILITADOS (PC O CELULAR POR SECTOR CON REGISTRO DE IP)
+# EQUIPOS HABILITADOS POR CÓDIGO DE 1 SOLO USO + ZONAS GPS (SOLO CELULARES)
 # ==========================================
 @app.get("/kiosco/verificar-terminal")
-def verificar_terminal_publica(request: Request, token: str | None = None, db: Session = Depends(get_db)):
+def verificar_terminal_publica(token: str | None = None, db: Session = Depends(get_db)):
     if not token or not token.strip():
-        return {"autorizada": False, "nombre": None, "tipo": None, "sector_nombre": None}
+        return {"autorizada": False}
     terminal = db.query(models.TerminalAutorizada).filter(
         models.TerminalAutorizada.llave_token == token.strip(),
-        models.TerminalAutorizada.activa == True
+        models.TerminalAutorizada.activa == True,
+        models.TerminalAutorizada.activada == True
     ).first()
     if not terminal:
-        return {"autorizada": False, "nombre": None, "tipo": None, "sector_nombre": None}
+        return {"autorizada": False}
+    tipo_eq = (getattr(terminal, "tipo", None) or "PC").upper()
     return {
         "autorizada": True,
         "nombre": terminal.nombre,
-        "tipo": getattr(terminal, "tipo", None) or "PC",
-        "sector_nombre": getattr(terminal, "sector_nombre", None) or "General"
+        "tipo": tipo_eq,
+        "sector_nombre": getattr(terminal, "sector_nombre", None) or "General",
+        "requiere_gps": (tipo_eq == "CELULAR")
+    }
+
+@app.post("/kiosco/activar-equipo")
+def activar_equipo_con_codigo(datos: ActivarEquipoRequest, request: Request, db: Session = Depends(get_db)):
+    cod = limpiar_solo_numeros(datos.codigo)
+    if not cod:
+        raise HTTPException(status_code=400, detail="Ingrese el código de activación.")
+
+    terminal = db.query(models.TerminalAutorizada).filter(
+        models.TerminalAutorizada.codigo_activacion == cod,
+        models.TerminalAutorizada.activa == True,
+        models.TerminalAutorizada.activada == False
+    ).first()
+
+    if not terminal:
+        raise HTTPException(status_code=400, detail="Código inválido, revocado o ya utilizado.")
+
+    ip_actual = obtener_ip_cliente(request)
+    llave = secrets.token_urlsafe(32)
+    terminal.llave_token = llave
+    terminal.codigo_activacion = None  # Se quema el código de un solo uso
+    terminal.activada = True
+    terminal.ip_registro = ip_actual
+    terminal.ultima_ip = ip_actual
+    db.commit()
+
+    tipo_eq = (terminal.tipo or "PC").upper()
+    return {
+        "mensaje": f"Equipo habilitado como {tipo_eq}: {terminal.nombre}",
+        "llave_token": llave,
+        "nombre": terminal.nombre,
+        "tipo": tipo_eq,
+        "sector_nombre": terminal.sector_nombre or "General",
+        "requiere_gps": (tipo_eq == "CELULAR")
     }
 
 @app.get("/admin/mi-ip")
@@ -330,37 +370,54 @@ def ver_terminales_admin(db: Session = Depends(get_db), admin: models.Encargado 
     return [{
         "id": t.id,
         "nombre": t.nombre,
-        "tipo": getattr(t, "tipo", None) or "PC",
+        "tipo": (getattr(t, "tipo", None) or "PC").upper(),
         "sector_nombre": getattr(t, "sector_nombre", None) or "General",
+        "codigo_activacion": getattr(t, "codigo_activacion", None),
+        "activada": getattr(t, "activada", True),
+        "activa": t.activa,
         "ip_registro": getattr(t, "ip_registro", None) or "-",
         "ultima_ip": getattr(t, "ultima_ip", None) or "-",
-        "activa": t.activa,
         "creada_el": t.creada_el,
         "ultimo_uso": t.ultimo_uso or "Sin usos aún"
     } for t in terminales]
 
 @app.post("/admin/terminales")
-def autorizar_nueva_terminal(datos: TerminalNueva, request: Request, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+def crear_terminal_con_codigo(datos: TerminalNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     nom = datos.nombre.strip().upper()
+    tipo_eq = "CELULAR" if datos.tipo.strip().upper() == "CELULAR" else "PC"
+    sector_nom = (datos.sector_nombre or "General").strip()
+
     if not nom:
         raise HTTPException(status_code=400, detail="Ingrese un nombre para identificar este equipo.")
+
+    if tipo_eq == "CELULAR":
+        if not sector_nom or sector_nom.lower() == "general":
+            raise HTTPException(status_code=400, detail="Para habilitar un CELULAR debe seleccionar un sector específico (máximo 1 celular por sector).")
+        cel_existente = db.query(models.TerminalAutorizada).filter(
+            models.TerminalAutorizada.tipo == "CELULAR",
+            func.lower(models.TerminalAutorizada.sector_nombre) == sector_nom.lower(),
+            models.TerminalAutorizada.activa == True
+        ).first()
+        if cel_existente:
+            raise HTTPException(
+                status_code=400,
+                detail=f"El sector '{sector_nom}' ya tiene un celular habilitado ('{cel_existente.nombre}'). Revóquelo o elimínelo antes de cargar otro."
+            )
+
     existe = db.query(models.TerminalAutorizada).filter(func.upper(models.TerminalAutorizada.nombre) == nom).first()
     if existe:
-        raise HTTPException(status_code=400, detail="Ya existe un equipo habilitado con ese nombre.")
-    
-    tipo_eq = "CELULAR" if (datos.tipo or "").strip().upper() == "CELULAR" else "PC"
-    sector_nom = (datos.sector_nombre or "General").strip()
-    ip_actual = obtener_ip_cliente(request)
-    llave = secrets.token_urlsafe(32)
+        raise HTTPException(status_code=400, detail="Ya existe un equipo registrado con ese nombre.")
+
+    codigo = generar_codigo_unico(db)
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
 
     nueva = models.TerminalAutorizada(
         nombre=nom,
         tipo=tipo_eq,
         sector_nombre=sector_nom,
-        llave_token=llave,
-        ip_registro=ip_actual,
-        ultima_ip=ip_actual,
+        codigo_activacion=codigo,
+        llave_token=None,
+        activada=False,
         activa=True,
         creada_el=ahora_str,
         ultimo_uso=None
@@ -369,29 +426,52 @@ def autorizar_nueva_terminal(datos: TerminalNueva, request: Request, db: Session
     db.commit()
     db.refresh(nueva)
 
-    registrar_auditoria(
-        db, admin, f"HABILITÓ {tipo_eq}",
-        f"Habilitó {tipo_eq} '{nom}' (Sector: {sector_nom} | IP: {ip_actual})"
-    )
+    registrar_auditoria(db, admin, f"ALTA {tipo_eq}", f"Generó código de activación para {tipo_eq} '{nom}' (Sector: {sector_nom})")
     return {
-        "mensaje": f"{tipo_eq} '{nom}' habilitado con éxito (IP registrada: {ip_actual}).",
+        "mensaje": f"{tipo_eq} '{nom}' creado. Código de activación (1 solo uso): {codigo}",
         "id": nueva.id,
         "nombre": nueva.nombre,
-        "tipo": nueva.tipo,
-        "sector_nombre": nueva.sector_nombre,
-        "ip_registro": ip_actual,
-        "llave_token": nueva.llave_token
+        "tipo": tipo_eq,
+        "sector_nombre": sector_nom,
+        "codigo_activacion": codigo
     }
+
+@app.post("/admin/terminales/{terminal_id}/regenerar-codigo")
+def regenerar_codigo_terminal(terminal_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    term = db.query(models.TerminalAutorizada).filter(models.TerminalAutorizada.id == terminal_id).first()
+    if not term:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+
+    nuevo_cod = generar_codigo_unico(db)
+    term.codigo_activacion = nuevo_cod
+    term.llave_token = None
+    term.activada = False
+    term.activa = True
+    db.commit()
+
+    registrar_auditoria(db, admin, "REGENERÓ CÓDIGO EQUIPO", f"Generó nuevo código de 1 uso para '{term.nombre}' (desvinculó sesión anterior)")
+    return {"mensaje": f"Nuevo código para '{term.nombre}': {nuevo_cod}", "codigo_activacion": nuevo_cod}
 
 @app.put("/admin/terminales/{terminal_id}/estado")
 def cambiar_estado_terminal(terminal_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     term = db.query(models.TerminalAutorizada).filter(models.TerminalAutorizada.id == terminal_id).first()
     if not term:
         raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+
+    # Si está intentando reactivar un celular, verificar límite de 1 por sector
+    if not term.activa and (term.tipo or "").upper() == "CELULAR":
+        otro_cel = db.query(models.TerminalAutorizada).filter(
+            models.TerminalAutorizada.id != terminal_id,
+            models.TerminalAutorizada.tipo == "CELULAR",
+            func.lower(models.TerminalAutorizada.sector_nombre) == (term.sector_nombre or "").lower(),
+            models.TerminalAutorizada.activa == True
+        ).first()
+        if otro_cel:
+            raise HTTPException(status_code=400, detail=f"No se puede reactivar: el sector ya tiene activo el celular '{otro_cel.nombre}'.")
+
     term.activa = not term.activa
     db.commit()
-    tipo_eq = getattr(term, "tipo", None) or "PC"
-    accion = f"REACTIVÓ {tipo_eq}" if term.activa else f"REVOCÓ {tipo_eq}"
+    accion = "REACTIVÓ EQUIPO" if term.activa else "REVOCÓ EQUIPO"
     registrar_auditoria(db, admin, accion, f"Cambió el estado de '{term.nombre}' a {'HABILITADO' if term.activa else 'REVOCADO'}")
     return {"mensaje": f"Equipo '{term.nombre}' {'reactivado' if term.activa else 'revocado'} correctamente."}
 
@@ -401,11 +481,70 @@ def eliminar_terminal(terminal_id: int, db: Session = Depends(get_db), admin: mo
     if not term:
         raise HTTPException(status_code=404, detail="Equipo no encontrado.")
     nom = term.nombre
-    tipo_eq = getattr(term, "tipo", None) or "PC"
     db.delete(term)
     db.commit()
-    registrar_auditoria(db, admin, f"ELIMINÓ {tipo_eq}", f"Eliminó definitivamente la habilitación de '{nom}'")
+    registrar_auditoria(db, admin, "ELIMINÓ EQUIPO", f"Eliminó definitivamente el equipo '{nom}'")
     return {"mensaje": f"Equipo '{nom}' eliminado definitivamente."}
+
+# --- ZONAS GPS (APLICAN ÚNICAMENTE A CELULARES HABILITADOS) ---
+@app.get("/admin/zonas-gps")
+def ver_zonas_gps_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    zonas = db.query(models.ZonaGPS).order_by(models.ZonaGPS.id.desc()).all()
+    return [{
+        "id": z.id,
+        "nombre": z.nombre,
+        "latitud": z.latitud,
+        "longitud": z.longitud,
+        "radio_metros": z.radio_metros,
+        "activa": z.activa,
+        "creada_el": z.creada_el
+    } for z in zonas]
+
+@app.post("/admin/zonas-gps")
+def crear_zona_gps_admin(datos: ZonaGPSNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    nom = datos.nombre.strip().upper()
+    if not nom:
+        raise HTTPException(status_code=400, detail="Ingrese un nombre para la ubicación GPS.")
+    if datos.radio_metros < 15 or datos.radio_metros > 2000:
+        raise HTTPException(status_code=400, detail="El radio debe estar entre 15 y 2000 metros.")
+    existe = db.query(models.ZonaGPS).filter(func.upper(models.ZonaGPS.nombre) == nom).first()
+    if existe:
+        raise HTTPException(status_code=400, detail="Ya existe una zona GPS con ese nombre.")
+
+    ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
+    nueva = models.ZonaGPS(
+        nombre=nom,
+        latitud=datos.latitud,
+        longitud=datos.longitud,
+        radio_metros=datos.radio_metros,
+        activa=True,
+        creada_el=ahora_str
+    )
+    db.add(nueva)
+    db.commit()
+    registrar_auditoria(db, admin, "ALTA ZONA GPS", f"Creó zona GPS '{nom}' ({datos.latitud}, {datos.longitud}) radio {datos.radio_metros}m")
+    return {"mensaje": f"Zona GPS '{nom}' (radio {datos.radio_metros} m) guardada con éxito."}
+
+@app.put("/admin/zonas-gps/{zona_id}/estado")
+def cambiar_estado_zona_gps(zona_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    z = db.query(models.ZonaGPS).filter(models.ZonaGPS.id == zona_id).first()
+    if not z:
+        raise HTTPException(status_code=404, detail="Zona GPS no encontrada.")
+    z.activa = not z.activa
+    db.commit()
+    registrar_auditoria(db, admin, "ESTADO ZONA GPS", f"Cambió zona GPS '{z.nombre}' a {'ACTIVA' if z.activa else 'INACTIVA'}")
+    return {"mensaje": f"Zona GPS '{z.nombre}' {'activada' if z.activa else 'desactivada'} correctamente."}
+
+@app.delete("/admin/zonas-gps/{zona_id}")
+def eliminar_zona_gps(zona_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+    z = db.query(models.ZonaGPS).filter(models.ZonaGPS.id == zona_id).first()
+    if not z:
+        raise HTTPException(status_code=404, detail="Zona GPS no encontrada.")
+    nom = z.nombre
+    db.delete(z)
+    db.commit()
+    registrar_auditoria(db, admin, "BAJA ZONA GPS", f"Eliminó la zona GPS '{nom}'")
+    return {"mensaje": f"Zona GPS '{nom}' eliminada."}
 
 # ==========================================
 # CATÁLOGOS: SECTORES, SECRETARÍAS, FUNCIONES Y FERIADOS
@@ -438,7 +577,6 @@ def editar_sector_admin(sector_id: int, datos: ItemCatalogoNuevo, db: Session = 
     existe = db.query(models.Sector).filter(func.lower(models.Sector.nombre) == nuevo_nom.lower(), models.Sector.id != sector_id).first()
     if existe:
         raise HTTPException(status_code=400, detail="Ya existe otro sector con ese nombre.")
-    
     nom_anterior = sector.nombre
     sector.nombre = nuevo_nom
     db.commit()
@@ -450,12 +588,10 @@ def eliminar_sector_admin(sector_id: int, db: Session = Depends(get_db), user: m
     sector = db.query(models.Sector).filter(models.Sector.id == sector_id).first()
     if not sector:
         raise HTTPException(status_code=404, detail="Sector no encontrado.")
-    
     emp_en_uso = db.query(models.Empleado).filter(models.Empleado.sector_id == sector_id, models.Empleado.activo == True).count()
     enc_en_uso = db.query(models.Encargado).filter(models.Encargado.sector_id == sector_id).count()
     if emp_en_uso > 0 or enc_en_uso > 0:
         raise HTTPException(status_code=400, detail=f"No se puede eliminar: tiene {emp_en_uso} agente(s) y {enc_en_uso} encargado(s) asignados.")
-    
     nom = sector.nombre
     db.delete(sector)
     db.commit()
@@ -497,7 +633,6 @@ def editar_secretaria_admin(sec_id: int, datos: ItemCatalogoNuevo, db: Session =
     existe = db.query(models.Secretaria).filter(func.upper(models.Secretaria.nombre) == nuevo_nom, models.Secretaria.id != sec_id).first()
     if existe:
         raise HTTPException(status_code=400, detail="Ya existe otra Secretaría con ese nombre.")
-    
     nom_anterior = sec.nombre
     sec.nombre = nuevo_nom
     db.query(models.Empleado).filter(func.upper(models.Empleado.secretaria) == nom_anterior.upper()).update({"secretaria": nuevo_nom}, synchronize_session=False)
@@ -510,11 +645,9 @@ def eliminar_secretaria_admin(sec_id: int, db: Session = Depends(get_db), user: 
     sec = db.query(models.Secretaria).filter(models.Secretaria.id == sec_id).first()
     if not sec:
         raise HTTPException(status_code=404, detail="Secretaría no encontrada.")
-    
     en_uso = db.query(models.Empleado).filter(func.upper(models.Empleado.secretaria) == sec.nombre.upper(), models.Empleado.activo == True).count()
     if en_uso > 0:
         raise HTTPException(status_code=400, detail=f"No se puede eliminar: hay {en_uso} agente(s) asignados a esta Secretaría.")
-    
     nom = sec.nombre
     db.delete(sec)
     db.commit()
@@ -556,7 +689,6 @@ def editar_funcion_admin(fn_id: int, datos: ItemCatalogoNuevo, db: Session = Dep
     existe = db.query(models.Funcion).filter(func.upper(models.Funcion.nombre) == nuevo_nom, models.Funcion.id != fn_id).first()
     if existe:
         raise HTTPException(status_code=400, detail="Ya existe otra Función con ese nombre.")
-    
     nom_anterior = fn.nombre
     fn.nombre = nuevo_nom
     db.query(models.Empleado).filter(func.upper(models.Empleado.funcion) == nom_anterior.upper()).update({"funcion": nuevo_nom}, synchronize_session=False)
@@ -569,11 +701,9 @@ def eliminar_funcion_admin(fn_id: int, db: Session = Depends(get_db), user: mode
     fn = db.query(models.Funcion).filter(models.Funcion.id == fn_id).first()
     if not fn:
         raise HTTPException(status_code=404, detail="Función no encontrada.")
-    
     en_uso = db.query(models.Empleado).filter(func.upper(models.Empleado.funcion) == fn.nombre.upper(), models.Empleado.activo == True).count()
     if en_uso > 0:
         raise HTTPException(status_code=400, detail=f"No se puede eliminar: hay {en_uso} agente(s) asignados a esta Función.")
-    
     nom = fn.nombre
     db.delete(fn)
     db.commit()
@@ -613,7 +743,7 @@ def eliminar_feriado_admin(feriado_id: int, db: Session = Depends(get_db), user:
     return {"mensaje": "Feriado eliminado correctamente."}
 
 # ==========================================
-# CORRECCIÓN DE "OLVIDO DE SALIDA" Y CARGA DE LICENCIAS
+# ASISTENCIA MANUAL / LICENCIAS
 # ==========================================
 @app.post("/admin/asistencias/manual")
 def corregir_o_cargar_asistencia_web(datos: AsistenciaManualAdmin, db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_carga)):
@@ -633,19 +763,13 @@ def corregir_o_cargar_asistencia_web(datos: AsistenciaManualAdmin, db: Session =
 
     llegada_limpia = datos.hora_llegada.strip() if datos.hora_llegada and datos.hora_llegada.strip() else None
     salida_limpia = datos.hora_salida.strip() if datos.hora_salida and datos.hora_salida.strip() else None
-
     if datos.estado in ["Falta", "Licencia"]:
-        llegada_limpia = None
-        salida_limpia = None
+        llegada_limpia, salida_limpia = None, None
 
     if not asis:
         asis = models.Asistencia(
-            empleado_id=empleado.id,
-            fecha=datos.fecha,
-            estado=datos.estado,
-            hora_llegada=llegada_limpia,
-            hora_salida=salida_limpia,
-            sincronizado=True
+            empleado_id=empleado.id, fecha=datos.fecha, estado=datos.estado,
+            hora_llegada=llegada_limpia, hora_salida=salida_limpia, sincronizado=True
         )
         db.add(asis)
         accion_log = "CARGA MANUAL ASISTENCIA/LICENCIA"
@@ -671,7 +795,6 @@ def ver_todos_los_empleados_admin(sector_id: int | None = None, db: Session = De
     if sector_id:
         query = query.filter(models.Empleado.sector_id == sector_id)
     empleados = query.order_by(models.Empleado.nombre_completo).all()
-    
     return [{
         "id": emp.id,
         "dni": emp.dni,
@@ -687,30 +810,19 @@ def ver_todos_los_empleados_admin(sector_id: int | None = None, db: Session = De
 def crear_empleado_admin(empleado: EmpleadoNuevo, db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_carga)):
     dni_limpio = limpiar_solo_numeros(empleado.dni)
     cuil_limpio = limpiar_solo_numeros(empleado.legajo)
-
-    existe = db.query(models.Empleado).filter(
-        (models.Empleado.dni == dni_limpio) | (models.Empleado.legajo == cuil_limpio)
-    ).first()
+    existe = db.query(models.Empleado).filter((models.Empleado.dni == dni_limpio) | (models.Empleado.legajo == cuil_limpio)).first()
     if existe:
         raise HTTPException(status_code=400, detail="El DNI o CUIL/Legajo ya está registrado en la base de datos.")
 
     nuevo_empleado = models.Empleado(
-        dni=dni_limpio,
-        nombre_completo=empleado.nombre_completo.strip().upper(),
-        legajo=cuil_limpio,
-        secretaria=empleado.secretaria.strip().upper(),
-        funcion=empleado.funcion.strip().upper(),
-        sector_id=empleado.sector_id,
-        activo=True
+        dni=dni_limpio, nombre_completo=empleado.nombre_completo.strip().upper(),
+        legajo=cuil_limpio, secretaria=empleado.secretaria.strip().upper(),
+        funcion=empleado.funcion.strip().upper(), sector_id=empleado.sector_id, activo=True
     )
     db.add(nuevo_empleado)
     db.commit()
-
     motivo_extra = f" | NOTA: {empleado.comentario.strip()}" if empleado.comentario and empleado.comentario.strip() else ""
-    registrar_auditoria(
-        db, user, "ALTA EMPLEADO",
-        f"Registró a {nuevo_empleado.nombre_completo} (DNI: {dni_limpio}, CUIL: {cuil_limpio}, Sec: {nuevo_empleado.secretaria}, Func: {nuevo_empleado.funcion}){motivo_extra}"
-    )
+    registrar_auditoria(db, user, "ALTA EMPLEADO", f"Registró a {nuevo_empleado.nombre_completo} (DNI: {dni_limpio}, CUIL: {cuil_limpio}){motivo_extra}")
     return {"mensaje": f"Empleado {nuevo_empleado.nombre_completo} (DNI: {dni_limpio}) registrado con éxito"}
 
 @app.put("/admin/empleados/{empleado_id}")
@@ -718,23 +830,20 @@ def editar_empleado_admin(empleado_id: int, datos: EmpleadoNuevo, db: Session = 
     empleado = db.query(models.Empleado).filter(models.Empleado.id == empleado_id).first()
     if not empleado:
         raise HTTPException(status_code=404, detail="Empleado no encontrado.")
-    
     motivo_txt = (datos.comentario or "").strip()
     if not motivo_txt:
         raise HTTPException(status_code=400, detail="Por favor, escriba brevemente el motivo por el cual modifica los datos del agente.")
 
     dni_limpio = limpiar_solo_numeros(datos.dni)
     cuil_limpio = limpiar_solo_numeros(datos.legajo)
-
     duplicado = db.query(models.Empleado).filter(
         models.Empleado.id != empleado_id,
         (models.Empleado.dni == dni_limpio) | (models.Empleado.legajo == cuil_limpio)
     ).first()
     if duplicado:
         raise HTTPException(status_code=400, detail="El DNI o CUIL/Legajo ya pertenece a otro empleado.")
-    
-    datos_antes = f"{empleado.nombre_completo} (DNI:{empleado.dni}, CUIL:{empleado.legajo}, Sec:{empleado.secretaria}, Func:{empleado.funcion})"
 
+    datos_antes = f"{empleado.nombre_completo} (DNI:{empleado.dni}, CUIL:{empleado.legajo}, Sec:{empleado.secretaria}, Func:{empleado.funcion})"
     empleado.nombre_completo = datos.nombre_completo.strip().upper()
     empleado.dni = dni_limpio
     empleado.legajo = cuil_limpio
@@ -742,11 +851,7 @@ def editar_empleado_admin(empleado_id: int, datos: EmpleadoNuevo, db: Session = 
     empleado.funcion = datos.funcion.strip().upper()
     empleado.sector_id = datos.sector_id
     db.commit()
-
-    registrar_auditoria(
-        db, user, "EDICIÓN EMPLEADO",
-        f"Modificó ID #{empleado.id}. Antes: [{datos_antes}] -> Ahora: [{empleado.nombre_completo} (DNI:{dni_limpio}, CUIL:{cuil_limpio}, Sec:{empleado.secretaria}, Func:{empleado.funcion})] | MOTIVO: {motivo_txt}"
-    )
+    registrar_auditoria(db, user, "EDICIÓN EMPLEADO", f"Modificó ID #{empleado.id}. Antes: [{datos_antes}] -> Ahora: [{empleado.nombre_completo}] | MOTIVO: {motivo_txt}")
     return {"mensaje": "Datos actualizados correctamente."}
 
 @app.post("/admin/importar-masivo")
@@ -755,22 +860,17 @@ def importar_empleados_masivo(payload: ImportacionMasivaTexto, db: Session = Dep
     if not lineas:
         raise HTTPException(status_code=400, detail="El archivo o texto está vacío.")
 
-    creados = 0
-    actualizados = 0
-
+    creados, actualizados = 0, 0
     for idx, linea in enumerate(lineas):
         sep = ';' if ';' in linea else ('\t' if '\t' in linea else ',')
         partes = [p.strip() for p in linea.split(sep)]
         if len(partes) < 2:
             continue
-
-        primera_col = limpiar_solo_numeros(partes[0])
-        if idx == 0 and not primera_col:
+        if idx == 0 and not limpiar_solo_numeros(partes[0]):
             continue
 
         if len(partes) >= 6 and limpiar_solo_numeros(partes[1]):
-            cuil = limpiar_solo_numeros(partes[0])
-            dni = limpiar_solo_numeros(partes[1])
+            cuil, dni = limpiar_solo_numeros(partes[0]), limpiar_solo_numeros(partes[1])
             nombre = partes[2].strip().upper()
             secretaria = (partes[3].strip() or "GOBIERNO").upper()
             sector_nom = partes[4].strip() or "General"
@@ -785,70 +885,42 @@ def importar_empleados_masivo(payload: ImportacionMasivaTexto, db: Session = Dep
 
         if not nombre or (not cuil and not dni):
             continue
-        if not cuil:
-            cuil = dni
-        if not dni:
-            dni = cuil[2:10] if len(cuil) == 11 else cuil
+        cuil = cuil or dni
+        dni = dni or (cuil[2:10] if len(cuil) == 11 else cuil)
 
-        sec_cat = db.query(models.Secretaria).filter(func.upper(models.Secretaria.nombre) == secretaria).first()
-        if not sec_cat:
+        if not db.query(models.Secretaria).filter(func.upper(models.Secretaria.nombre) == secretaria).first():
             db.add(models.Secretaria(nombre=secretaria))
             db.flush()
-
-        fn_cat = db.query(models.Funcion).filter(func.upper(models.Funcion.nombre) == funcion).first()
-        if not fn_cat:
+        if not db.query(models.Funcion).filter(func.upper(models.Funcion.nombre) == funcion).first():
             db.add(models.Funcion(nombre=funcion))
             db.flush()
-
         sector_obj = db.query(models.Sector).filter(func.lower(models.Sector.nombre) == sector_nom.lower()).first()
         if not sector_obj:
             sector_obj = models.Sector(nombre=sector_nom)
             db.add(sector_obj)
             db.flush()
 
-        emp_existente = db.query(models.Empleado).filter(
-            (models.Empleado.dni == dni) | (models.Empleado.legajo == cuil)
-        ).first()
-
+        emp_existente = db.query(models.Empleado).filter((models.Empleado.dni == dni) | (models.Empleado.legajo == cuil)).first()
         if emp_existente:
-            emp_existente.nombre_completo = nombre
-            emp_existente.dni = dni
-            emp_existente.legajo = cuil
-            emp_existente.secretaria = secretaria
-            emp_existente.funcion = funcion
-            emp_existente.sector_id = sector_obj.id
-            emp_existente.activo = True
+            emp_existente.nombre_completo, emp_existente.dni, emp_existente.legajo = nombre, dni, cuil
+            emp_existente.secretaria, emp_existente.funcion, emp_existente.sector_id, emp_existente.activo = secretaria, funcion, sector_obj.id, True
             actualizados += 1
         else:
-            db.add(models.Empleado(
-                dni=dni,
-                legajo=cuil,
-                nombre_completo=nombre,
-                secretaria=secretaria,
-                funcion=funcion,
-                sector_id=sector_obj.id,
-                activo=True
-            ))
+            db.add(models.Empleado(dni=dni, legajo=cuil, nombre_completo=nombre, secretaria=secretaria, funcion=funcion, sector_id=sector_obj.id, activo=True))
             creados += 1
 
     db.commit()
-    registrar_auditoria(
-        db, user, "IMPORTACIÓN MASIVA",
-        f"Sincronizó padrón masivo: {creados} agentes nuevos creados y {actualizados} actualizados."
-    )
-    return {
-        "mensaje": f"Importación completada: {creados} agentes nuevos creados y {actualizados} actualizados."
-    }
+    registrar_auditoria(db, user, "IMPORTACIÓN MASIVA", f"Sincronizó padrón masivo: {creados} nuevos y {actualizados} actualizados.")
+    return {"mensaje": f"Importación completada: {creados} agentes nuevos creados y {actualizados} actualizados."}
 
 # ==========================================
-# GESTIÓN DE USUARIOS, CAMBIO DE CLAVE, BLOQUEO Y AUDITORÍA
+# USUARIOS, CLAVES, BLOQUEO Y AUDITORÍA
 # ==========================================
 @app.get("/admin/encargados")
 def ver_encargados_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     encargados = db.query(models.Encargado).order_by(models.Encargado.id).all()
     return [{
-        "id": enc.id,
-        "usuario": enc.usuario,
+        "id": enc.id, "usuario": enc.usuario,
         "nombre_completo": getattr(enc, "nombre_completo", None) or enc.usuario,
         "rol": enc.rol,
         "activo": getattr(enc, "activo", True) if getattr(enc, "activo", True) is not None else True,
@@ -857,30 +929,20 @@ def ver_encargados_admin(db: Session = Depends(get_db), admin: models.Encargado 
 
 @app.post("/admin/encargados")
 def crear_encargado_admin(datos: EncargadoNuevoAdmin, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    existe = db.query(models.Encargado).filter(models.Encargado.usuario == datos.usuario.strip()).first()
-    if existe:
+    if db.query(models.Encargado).filter(models.Encargado.usuario == datos.usuario.strip()).first():
         raise HTTPException(status_code=400, detail="Ese nombre de usuario ya existe.")
-    
-    roles_validos = ["admin", "carga", "reportes", "encargado"]
-    rol_elegido = datos.rol if datos.rol in roles_validos else "encargado"
+    rol_elegido = datos.rol if datos.rol in ["admin", "carga", "reportes", "encargado"] else "encargado"
     nombre_op = (datos.nombre_completo or datos.usuario).strip().upper()
-
-    nuevo_encargado = models.Encargado(
-        usuario=datos.usuario.strip(),
-        nombre_completo=nombre_op,
+    nuevo = models.Encargado(
+        usuario=datos.usuario.strip(), nombre_completo=nombre_op,
         password_hash=get_password_hash(datos.password),
         sector_id=datos.sector_id if rol_elegido == "encargado" else None,
-        rol=rol_elegido,
-        activo=True
+        rol=rol_elegido, activo=True
     )
-    db.add(nuevo_encargado)
+    db.add(nuevo)
     db.commit()
-
-    registrar_auditoria(
-        db, admin, "ALTA USUARIO SISTEMA",
-        f"Dio de alta al usuario '{nuevo_encargado.usuario}' ({nombre_op}) con rol '{rol_elegido.upper()}'"
-    )
-    return {"mensaje": f"Usuario {nuevo_encargado.usuario} ({nombre_op}) creado con éxito."}
+    registrar_auditoria(db, admin, "ALTA USUARIO SISTEMA", f"Dio de alta al usuario '{nuevo.usuario}' ({nombre_op}) con rol '{rol_elegido.upper()}'")
+    return {"mensaje": f"Usuario {nuevo.usuario} ({nombre_op}) creado con éxito."}
 
 @app.put("/admin/encargados/{enc_id}/password")
 def cambiar_password_usuario(enc_id: int, datos: CambioPasswordAdmin, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
@@ -891,7 +953,7 @@ def cambiar_password_usuario(enc_id: int, datos: CambioPasswordAdmin, db: Sessio
         raise HTTPException(status_code=400, detail="La contraseña debe tener al menos 4 caracteres.")
     enc.password_hash = get_password_hash(datos.nueva_password.strip())
     db.commit()
-    registrar_auditoria(db, admin, "CAMBIO CLAVE USUARIO", f"Blanqueó/actualizó la contraseña del usuario '{enc.usuario}'")
+    registrar_auditoria(db, admin, "CAMBIO CLAVE USUARIO", f"Actualizó contraseña del usuario '{enc.usuario}'")
     return {"mensaje": f"Contraseña de '{enc.usuario}' actualizada con éxito."}
 
 @app.put("/admin/encargados/{enc_id}/estado")
@@ -901,55 +963,39 @@ def cambiar_estado_usuario(enc_id: int, db: Session = Depends(get_db), admin: mo
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
     if enc.id == admin.id:
         raise HTTPException(status_code=400, detail="No puede bloquear su propia cuenta de Administrador Total.")
-    estado_actual = getattr(enc, "activo", True)
-    nuevo_estado = not (True if estado_actual is None else estado_actual)
+    nuevo_estado = not (True if getattr(enc, "activo", True) is None else getattr(enc, "activo", True))
     enc.activo = nuevo_estado
     db.commit()
-    accion_txt = "ACTIVÓ USUARIO" if nuevo_estado else "BLOQUEÓ USUARIO"
-    registrar_auditoria(db, admin, accion_txt, f"Cambió el estado del usuario '{enc.usuario}' a {'ACTIVO' if nuevo_estado else 'BLOQUEADO'}")
+    registrar_auditoria(db, admin, "ACTIVÓ USUARIO" if nuevo_estado else "BLOQUEÓ USUARIO", f"Usuario '{enc.usuario}' -> {'ACTIVO' if nuevo_estado else 'BLOQUEADO'}")
     return {"mensaje": f"Usuario '{enc.usuario}' {'activado' if nuevo_estado else 'bloqueado'} correctamente."}
 
 @app.get("/admin/auditoria")
 def obtener_historial_auditoria(limite: int = 200, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     logs = db.query(models.AuditoriaLog).order_by(models.AuditoriaLog.id.desc()).limit(limite).all()
-    return [{
-        "id": l.id,
-        "fecha_hora": l.fecha_hora,
-        "usuario": l.usuario,
-        "nombre_operador": l.nombre_operador,
-        "accion": l.accion,
-        "detalle": l.detalle
-    } for l in logs]
+    return [{"id": l.id, "fecha_hora": l.fecha_hora, "usuario": l.usuario, "nombre_operador": l.nombre_operador, "accion": l.accion, "detalle": l.detalle} for l in logs]
 
 # ==========================================
-# CONSULTA DE ASISTENCIAS Y REPORTES
+# CONSULTA DE ASISTENCIAS, DASHBOARD Y PDF
 # ==========================================
 @app.get("/admin/asistencias/{fecha_solicitada}")
 def obtener_todas_asistencias(
-    fecha_solicitada: date,
-    hasta: date | None = None,
-    sector_id: int | None = None,
-    dni: str | None = None,
-    db: Session = Depends(get_db),
-    user: models.Encargado = Depends(obtener_permiso_reportes)
+    fecha_solicitada: date, hasta: date | None = None, sector_id: int | None = None, dni: str | None = None,
+    db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_reportes)
 ):
     fecha_fin = hasta if hasta else fecha_solicitada
     query = db.query(models.Asistencia).join(models.Empleado).filter(
-        models.Asistencia.fecha >= fecha_solicitada,
-        models.Asistencia.fecha <= fecha_fin
+        models.Asistencia.fecha >= fecha_solicitada, models.Asistencia.fecha <= fecha_fin
     )
     if sector_id:
         query = query.filter(models.Empleado.sector_id == sector_id)
     if dni and dni.strip():
         query = query.filter(models.Empleado.dni.contains(dni.strip()))
-        
+
     asistencias = query.order_by(models.Asistencia.fecha.desc(), models.Empleado.nombre_completo).all()
-    
     resultado = []
     for asis in asistencias:
         estado_real = asis.estado if asis.estado else "Presente"
         calc = calcular_tiempos_jornada(asis.hora_llegada, asis.hora_salida, asis.fecha)
-        
         resultado.append({
             "empleado_id": asis.empleado_id,
             "fecha": asis.fecha.strftime("%d/%m/%Y"),
@@ -978,26 +1024,16 @@ def obtener_dashboard_admin(db: Session = Depends(get_db), user: models.Encargad
     hoy = obtener_ahora_arg().date()
     total_empleados = db.query(models.Empleado).filter(models.Empleado.activo == True).count()
     asistencias_hoy = db.query(models.Asistencia).filter(models.Asistencia.fecha == hoy).all()
-    
     presentes, faltas, licencias = 0, 0, 0
     for asis in asistencias_hoy:
-        estado_real = asis.estado if asis.estado else "Presente"
-        if estado_real == "Falta": faltas += 1
-        elif estado_real == "Licencia": licencias += 1
+        est = asis.estado or "Presente"
+        if est == "Falta": faltas += 1
+        elif est == "Licencia": licencias += 1
         else: presentes += 1
-            
     sin_marcar = max(0, total_empleados - (presentes + faltas + licencias))
-    primer_dia_mes = hoy.replace(day=1)
-    
-    ranking = db.query(
-        models.Sector.nombre,
-        func.count(models.Asistencia.id).label('total_faltas')
-    ).select_from(models.Asistencia).join(models.Empleado).join(models.Sector).filter(
-        models.Asistencia.estado == 'Falta',
-        models.Asistencia.fecha >= primer_dia_mes,
-        models.Asistencia.fecha <= hoy
+    ranking = db.query(models.Sector.nombre, func.count(models.Asistencia.id).label('total_faltas')).select_from(models.Asistencia).join(models.Empleado).join(models.Sector).filter(
+        models.Asistencia.estado == 'Falta', models.Asistencia.fecha >= hoy.replace(day=1), models.Asistencia.fecha <= hoy
     ).group_by(models.Sector.nombre).order_by(func.count(models.Asistencia.id).desc()).limit(3).all()
-    
     return {
         "hoy": {"total": total_empleados, "presentes": presentes, "faltas": faltas, "licencias": licencias, "sin_marcar": sin_marcar},
         "ranking_mes": [{"sector": r[0], "faltas": r[1]} for r in ranking]
@@ -1013,22 +1049,15 @@ def obtener_logo_muni():
 
 @app.get("/admin/reporte_pdf")
 def descargar_pdf_admin(
-    fecha: date | None = None,
-    hasta: date | None = None,
-    sector_id: int | None = None,
-    dni: str | None = None,
-    db: Session = Depends(get_db),
-    user: models.Encargado = Depends(obtener_permiso_reportes)
+    fecha: date | None = None, hasta: date | None = None, sector_id: int | None = None, dni: str | None = None,
+    db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_reportes)
 ):
     fecha_desde = fecha if fecha else obtener_ahora_arg().date()
     fecha_hasta = hasta if hasta else fecha_desde
-    
     query = db.query(models.Asistencia).join(models.Empleado).outerjoin(models.Sector).filter(
-        models.Asistencia.fecha >= fecha_desde,
-        models.Asistencia.fecha <= fecha_hasta
+        models.Asistencia.fecha >= fecha_desde, models.Asistencia.fecha <= fecha_hasta
     )
     nombre_sector_filtro = "Todos los Sectores"
-    
     if sector_id:
         query = query.filter(models.Empleado.sector_id == sector_id)
         sec_obj = db.query(models.Sector).filter(models.Sector.id == sector_id).first()
@@ -1037,65 +1066,39 @@ def descargar_pdf_admin(
     if dni and dni.strip():
         query = query.filter(models.Empleado.dni.contains(dni.strip()))
 
-    asistencias = query.order_by(
-        models.Sector.nombre.asc(),
-        models.Asistencia.fecha.desc(),
-        models.Empleado.nombre_completo.asc()
-    ).all()
-
+    asistencias = query.order_by(models.Sector.nombre.asc(), models.Asistencia.fecha.desc(), models.Empleado.nombre_completo.asc()).all()
     if not asistencias:
         raise HTTPException(status_code=404, detail="No hay asistencias registradas para ese filtro.")
 
     buffer = io.BytesIO()
     pdf = SimpleDocTemplate(buffer, pagesize=A4, topMargin=30, bottomMargin=30)
-    elementos = []
-    estilos = getSampleStyleSheet()
-
+    elementos, estilos = [], getSampleStyleSheet()
     if os.path.exists("logo_muni.png"):
         elementos.append(Image("logo_muni.png", width=480, height=110))
         elementos.append(Spacer(1, 10))
 
     rango_txt = fecha_desde.strftime('%d/%m/%Y') if fecha_desde == fecha_hasta else f"del {fecha_desde.strftime('%d/%m/%Y')} al {fecha_hasta.strftime('%d/%m/%Y')}"
-    titulo = Paragraph(f"<b>Reporte General de Tarja Municipal</b><br/><font size=12 color='#15803d'>{nombre_sector_filtro} ({rango_txt})</font>", estilos['Title'])
-    elementos.append(titulo)
+    elementos.append(Paragraph(f"<b>Reporte General de Tarja Municipal</b><br/><font size=12 color='#15803d'>{nombre_sector_filtro} ({rango_txt})</font>", estilos['Title']))
     elementos.append(Spacer(1, 15))
 
     asistencias_por_sector = {}
     for asis in asistencias:
-        emp = asis.empleado
-        sec_nom = emp.sector.nombre if emp.sector else "Sin Sector Asignado"
-        if sec_nom not in asistencias_por_sector:
-            asistencias_por_sector[sec_nom] = []
-        asistencias_por_sector[sec_nom].append(asis)
+        sec_nom = asis.empleado.sector.nombre if asis.empleado.sector else "Sin Sector Asignado"
+        asistencias_por_sector.setdefault(sec_nom, []).append(asis)
 
     for sec_nombre, lista_asis in asistencias_por_sector.items():
-        encabezado_sector = Paragraph(
-            f"<b>SECTOR: {sec_nombre.upper()}</b> <font size=9 color='#475569'>({len(lista_asis)} registros)</font>",
-            estilos['Heading3']
-        )
-        elementos.append(encabezado_sector)
+        elementos.append(Paragraph(f"<b>SECTOR: {sec_nombre.upper()}</b> <font size=9 color='#475569'>({len(lista_asis)} registros)</font>", estilos['Heading3']))
         elementos.append(Spacer(1, 4))
-
         datos_tabla = [["Fecha", "CUIL", "DNI", "Empleado", "Entrada", "Salida", "Horas"]]
         for asis in lista_asis:
             emp = asis.empleado
-            fecha_fila = asis.fecha.strftime("%d/%m/%Y")
             if asis.estado and asis.estado != "Presente":
                 llegada, salida, trabajado = asis.estado, asis.estado, "00h 00m"
             else:
                 llegada = asis.hora_llegada or "-"
                 salida = asis.hora_salida or "En curso"
-                calc = calcular_tiempos_jornada(asis.hora_llegada, asis.hora_salida, asis.fecha)
-                trabajado = calc["trabajado_str"]
-            datos_tabla.append([
-                fecha_fila,
-                limpiar_solo_numeros(emp.legajo),
-                limpiar_solo_numeros(emp.dni) or "-",
-                emp.nombre_completo,
-                llegada,
-                salida,
-                trabajado
-            ])
+                trabajado = calcular_tiempos_jornada(asis.hora_llegada, asis.hora_salida, asis.fecha)["trabajado_str"]
+            datos_tabla.append([asis.fecha.strftime("%d/%m/%Y"), limpiar_solo_numeros(emp.legajo), limpiar_solo_numeros(emp.dni) or "-", emp.nombre_completo, llegada, salida, trabajado])
 
         tabla = Table(datos_tabla, colWidths=[58, 65, 55, 160, 50, 50, 58])
         tabla.setStyle(TableStyle([
@@ -1115,7 +1118,6 @@ def descargar_pdf_admin(
     pdf.build(elementos)
     pdf_bytes = buffer.getvalue()
     buffer.close()
-
     nombre_archivo = f"Tarja_{nombre_sector_filtro.replace(' ', '_')}_{fecha_desde}_al_{fecha_hasta}.pdf"
     return Response(content=pdf_bytes, media_type="application/pdf", headers={"Content-Disposition": f"attachment; filename={nombre_archivo}"})
 
@@ -1126,30 +1128,17 @@ def descargar_pdf_admin(
 def obtener_empleados_sector(db: Session = Depends(get_db), usuario_actual: models.Encargado = Depends(obtener_usuario_actual)):
     if usuario_actual.rol in ["admin", "carga", "reportes", "rrhh"] and not usuario_actual.sector_id:
         return db.query(models.Empleado).filter(models.Empleado.activo == True).all()
-    return db.query(models.Empleado).filter(
-        models.Empleado.sector_id == usuario_actual.sector_id,
-        models.Empleado.activo == True
-    ).all()
+    return db.query(models.Empleado).filter(models.Empleado.sector_id == usuario_actual.sector_id, models.Empleado.activo == True).all()
 
 @app.post("/asistencias/sincronizar")
 def sincronizar_asistencias(asistencias: List[schemas.AsistenciaCreate], db: Session = Depends(get_db), usuario_actual: models.Encargado = Depends(obtener_usuario_actual)):
     for asis in asistencias:
-        registro_existente = db.query(models.Asistencia).filter(
-            models.Asistencia.empleado_id == asis.empleado_id,
-            models.Asistencia.fecha == asis.fecha
-        ).first()
-
-        if registro_existente:
-            if asis.hora_llegada: registro_existente.hora_llegada = asis.hora_llegada
-            if asis.hora_salida: registro_existente.hora_salida = asis.hora_salida
+        reg = db.query(models.Asistencia).filter(models.Asistencia.empleado_id == asis.empleado_id, models.Asistencia.fecha == asis.fecha).first()
+        if reg:
+            if asis.hora_llegada: reg.hora_llegada = asis.hora_llegada
+            if asis.hora_salida: reg.hora_salida = asis.hora_salida
         else:
-            db.add(models.Asistencia(
-                empleado_id=asis.empleado_id,
-                fecha=asis.fecha,
-                hora_llegada=asis.hora_llegada,
-                hora_salida=asis.hora_salida,
-                estado="Presente"
-            ))
+            db.add(models.Asistencia(empleado_id=asis.empleado_id, fecha=asis.fecha, hora_llegada=asis.hora_llegada, hora_salida=asis.hora_salida, estado="Presente"))
     db.commit()
     registrar_auditoria(db, usuario_actual, "SINCRONIZACIÓN APP", f"Sincronizó {len(asistencias)} asistencias desde el celular.")
     return {"mensaje": f"Se sincronizaron {len(asistencias)} registros con éxito."}
@@ -1157,85 +1146,54 @@ def sincronizar_asistencias(asistencias: List[schemas.AsistenciaCreate], db: Ses
 @app.get("/asistencias/hoy")
 def obtener_asistencias_hoy(db: Session = Depends(get_db), usuario_actual: models.Encargado = Depends(obtener_usuario_actual)):
     hoy = obtener_ahora_arg().date()
-    empleados_sector = db.query(models.Empleado).filter(models.Empleado.sector_id == usuario_actual.sector_id).all()
-    ids_empleados = [emp.id for emp in empleados_sector]
-    return db.query(models.Asistencia).filter(
-        models.Asistencia.empleado_id.in_(ids_empleados),
-        models.Asistencia.fecha == hoy
-    ).all()
+    ids = [e.id for e in db.query(models.Empleado).filter(models.Empleado.sector_id == usuario_actual.sector_id).all()]
+    return db.query(models.Asistencia).filter(models.Asistencia.empleado_id.in_(ids), models.Asistencia.fecha == hoy).all()
 
 @app.put("/asistencias/{empleado_id}/estado")
 def registrar_estado_especial(empleado_id: int, estado: str, comentario: str | None = None, db: Session = Depends(get_db), usuario_actual: models.Encargado = Depends(obtener_usuario_actual)):
     hoy = obtener_ahora_arg().date()
     emp = db.query(models.Empleado).filter(models.Empleado.id == empleado_id).first()
-    asistencia = db.query(models.Asistencia).filter(
-        models.Asistencia.empleado_id == empleado_id,
-        models.Asistencia.fecha == hoy
-    ).first()
-
-    if not asistencia:
+    asis = db.query(models.Asistencia).filter(models.Asistencia.empleado_id == empleado_id, models.Asistencia.fecha == hoy).first()
+    if not asis:
         db.add(models.Asistencia(empleado_id=empleado_id, fecha=hoy, estado=estado))
     else:
-        asistencia.estado = estado
+        asis.estado = estado
         if estado != "Presente":
-            asistencia.hora_llegada = None
-            asistencia.hora_salida = None
+            asis.hora_llegada, asis.hora_salida = None, None
     db.commit()
-    nom_emp = emp.nombre_completo if emp else f"ID {empleado_id}"
-    nota = f" | Motivo: {comentario}" if comentario else ""
-    registrar_auditoria(db, usuario_actual, "CAMBIO ESTADO ASISTENCIA", f"Marcó '{estado}' a {nom_emp} en fecha {hoy}{nota}")
+    nom = emp.nombre_completo if emp else f"ID {empleado_id}"
+    registrar_auditoria(db, usuario_actual, "CAMBIO ESTADO ASISTENCIA", f"Marcó '{estado}' a {nom} en fecha {hoy}" + (f" | Motivo: {comentario}" if comentario else ""))
     return {"mensaje": f"Estado actualizado a {estado}."}
 
 @app.get("/empleados/{empleado_id}/historial")
 def obtener_historial_empleado(empleado_id: int, fecha_inicio: date, fecha_fin: date, db: Session = Depends(get_db)):
-    empleado = db.query(models.Empleado).filter(models.Empleado.id == empleado_id).first()
-    if not empleado:
+    emp = db.query(models.Empleado).filter(models.Empleado.id == empleado_id).first()
+    if not emp:
         raise HTTPException(status_code=404, detail="Empleado no existe")
-
     asistencias = db.query(models.Asistencia).filter(
-        models.Asistencia.empleado_id == empleado_id,
-        models.Asistencia.fecha >= fecha_inicio,
-        models.Asistencia.fecha <= fecha_fin
+        models.Asistencia.empleado_id == empleado_id, models.Asistencia.fecha >= fecha_inicio, models.Asistencia.fecha <= fecha_fin
     ).order_by(models.Asistencia.fecha).all()
-
-    minutos_totales = 0
-    detalle = []
-    for asis in asistencias:
-        estado_real = asis.estado if asis.estado else "Presente"
-        if estado_real == "Presente" and asis.hora_llegada:
-            calc = calcular_tiempos_jornada(asis.hora_llegada, asis.hora_salida, asis.fecha)
-            minutos_totales += calc["minutos_totales"]
-            detalle.append({
-                "fecha": asis.fecha,
-                "llegada": asis.hora_llegada,
-                "salida": asis.hora_salida or "En curso",
-                "horas_trabajadas": calc["trabajado_str"],
-                "estado": estado_real
-            })
+    min_tot, detalle = 0, []
+    for a in asistencias:
+        est = a.estado or "Presente"
+        if est == "Presente" and a.hora_llegada:
+            c = calcular_tiempos_jornada(a.hora_llegada, a.hora_salida, a.fecha)
+            min_tot += c["minutos_totales"]
+            detalle.append({"fecha": a.fecha, "llegada": a.hora_llegada, "salida": a.hora_salida or "En curso", "horas_trabajadas": c["trabajado_str"], "estado": est})
         else:
-            detalle.append({
-                "fecha": asis.fecha, "llegada": "-", "salida": "-",
-                "horas_trabajadas": "00h 00m", "estado": estado_real
-            })
-
-    h_tot = minutos_totales // 60
-    m_tot = minutos_totales % 60
-    return {
-        "empleado": empleado.nombre_completo,
-        "legajo": limpiar_solo_numeros(empleado.legajo),
-        "total_horas": f"{h_tot}h {m_tot}m",
-        "detalle": detalle
-    }
+            detalle.append({"fecha": a.fecha, "llegada": "-", "salida": "-", "horas_trabajadas": "00h 00m", "estado": est})
+    return {"empleado": emp.nombre_completo, "legajo": limpiar_solo_numeros(emp.legajo), "total_horas": f"{min_tot // 60}h {min_tot % 60}m", "detalle": detalle}
 
 # =====================================================================
-# KIOSCO POR DNI: VALIDACIÓN POR EQUIPO HABILITADO (PC O CELULAR) + IP
+# KIOSCO POR DNI: VALIDACIÓN CONTRA BD (PC SIN GPS / CELULAR CON GPS OBLIGATORIO)
 # =====================================================================
 @app.post("/kiosco/fichar")
 def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = Depends(get_db)):
     token_equipo = (datos.terminal_token or "").strip()
     terminal = db.query(models.TerminalAutorizada).filter(
         models.TerminalAutorizada.llave_token == token_equipo,
-        models.TerminalAutorizada.activa == True
+        models.TerminalAutorizada.activa == True,
+        models.TerminalAutorizada.activada == True
     ).first()
 
     if not terminal:
@@ -1246,94 +1204,88 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
     terminal.ultimo_uso = ahora.strftime("%d/%m/%Y %H:%M:%S")
     terminal.ultima_ip = ip_actual
 
-    tipo_eq = getattr(terminal, "tipo", None) or "PC"
-    etiqueta_origen = f"{tipo_eq}: {terminal.nombre} (IP: {ip_actual})"
+    tipo_eq = (getattr(terminal, "tipo", None) or "PC").upper()
+    tipo_accion = datos.tipo.lower().strip()
+    etiqueta_origen = f"PC {terminal.nombre} (IP: {ip_actual})"
+
+    # VALIDACIÓN DE GPS EXCLUSIVA PARA CELULARES EN ENTRADA Y SALIDA
+    if tipo_eq == "CELULAR" and tipo_accion in ["entrada", "salida"]:
+        if datos.latitud is None or datos.longitud is None:
+            raise HTTPException(status_code=400, detail="Este celular requiere GPS activo y permiso de ubicación para fichar.")
+
+        zonas = db.query(models.ZonaGPS).filter(models.ZonaGPS.activa == True).all()
+        if not zonas:
+            raise HTTPException(status_code=400, detail="No hay zonas GPS configuradas en el sistema. Consulte con el Administrador.")
+
+        zona_cercana, menor_dist = None, None
+        for z in zonas:
+            d = calcular_distancia_metros(datos.latitud, datos.longitud, z.latitud, z.longitud)
+            if menor_dist is None or d < menor_dist:
+                menor_dist, zona_cercana = d, z
+
+        if zona_cercana and menor_dist is not None and menor_dist <= zona_cercana.radio_metros:
+            etiqueta_origen = f"CELULAR {terminal.nombre} | GPS {zona_cercana.nombre} ({int(round(menor_dist))}m) | IP: {ip_actual}"
+        else:
+            dist_txt = int(round(menor_dist)) if menor_dist is not None else 0
+            raise HTTPException(
+                status_code=400,
+                detail=f"Fuera de zona permitida: estás a {dist_txt} m de {zona_cercana.nombre} (máximo permitido: {zona_cercana.radio_metros} m)."
+            )
 
     dni_limpio = limpiar_solo_numeros(datos.dni)
-    tipo = datos.tipo.lower().strip()
-
-    empleado = db.query(models.Empleado).filter(
-        models.Empleado.dni == dni_limpio,
-        models.Empleado.activo == True
-    ).first()
-
+    empleado = db.query(models.Empleado).filter(models.Empleado.dni == dni_limpio, models.Empleado.activo == True).first()
     if not empleado:
         raise HTTPException(status_code=404, detail="No se encontró ningún empleado registrado con ese DNI.")
 
     hoy = ahora.date()
     hora_actual = ahora.strftime("%H:%M")
+    asistencia = db.query(models.Asistencia).filter(models.Asistencia.empleado_id == empleado.id, models.Asistencia.fecha == hoy).first()
 
-    asistencia = db.query(models.Asistencia).filter(
-        models.Asistencia.empleado_id == empleado.id,
-        models.Asistencia.fecha == hoy
-    ).first()
-
-    if tipo == "consulta":
+    if tipo_accion == "consulta":
         db.commit()
-        primer_dia_mes = hoy.replace(day=1)
         asis_mes = db.query(models.Asistencia).filter(
-            models.Asistencia.empleado_id == empleado.id,
-            models.Asistencia.fecha >= primer_dia_mes,
-            models.Asistencia.fecha <= hoy
+            models.Asistencia.empleado_id == empleado.id, models.Asistencia.fecha >= hoy.replace(day=1), models.Asistencia.fecha <= hoy
         ).all()
-        
-        min_mes = 0
-        for a in asis_mes:
-            if (a.estado or "Presente") == "Presente" and a.hora_llegada:
-                c = calcular_tiempos_jornada(a.hora_llegada, a.hora_salida, a.fecha)
-                min_mes += c["minutos_totales"]
-        
+        min_mes = sum(
+            calcular_tiempos_jornada(a.hora_llegada, a.hora_salida, a.fecha)["minutos_totales"]
+            for a in asis_mes if (a.estado or "Presente") == "Presente" and a.hora_llegada
+        )
         acumulado_mes_str = f"{min_mes // 60} hs {min_mes % 60} min"
 
         if not asistencia or not asistencia.hora_llegada:
             return {
-                "empleado": empleado.nombre_completo,
-                "dni": empleado.dni,
-                "legajo": limpiar_solo_numeros(empleado.legajo),
+                "empleado": empleado.nombre_completo, "dni": empleado.dni, "legajo": limpiar_solo_numeros(empleado.legajo),
                 "sector": empleado.sector.nombre if empleado.sector else "Sin sector",
                 "mensaje": "Hoy todavía no registraste horario de entrada.",
                 "submensaje": f"Acumulado trabajado en este mes: {acumulado_mes_str}"
             }
-        
         calc_hoy = calcular_tiempos_jornada(asistencia.hora_llegada, asistencia.hora_salida, hoy)
         estado_txt = "En curso (Trabajando)" if calc_hoy["en_curso"] else f"Finalizado (Salió {asistencia.hora_salida})"
         return {
-            "empleado": empleado.nombre_completo,
-            "dni": empleado.dni,
-            "legajo": limpiar_solo_numeros(empleado.legajo),
+            "empleado": empleado.nombre_completo, "dni": empleado.dni, "legajo": limpiar_solo_numeros(empleado.legajo),
             "sector": empleado.sector.nombre if empleado.sector else "Sin sector",
             "mensaje": f"Hoy llevás trabajado: {calc_hoy['trabajado_str']} ({estado_txt})",
             "submensaje": f"Entrada hoy: {asistencia.hora_llegada} hs | Salida p/ cumplir 6hs: {calc_hoy['salida_estimada']} hs | Total del Mes: {acumulado_mes_str}"
         }
 
-    if tipo == "entrada":
+    if tipo_accion == "entrada":
         if asistencia and asistencia.estado in ["Falta", "Licencia"]:
             raise HTTPException(status_code=400, detail=f"Usted figura hoy con estado: {asistencia.estado}. Consulte con Personal.")
         if asistencia and asistencia.hora_llegada:
             calc = calcular_tiempos_jornada(asistencia.hora_llegada, None, hoy)
-            raise HTTPException(
-                status_code=400,
-                detail=f"Ya registraste tu entrada a las {asistencia.hora_llegada} hs (Llevás {calc['trabajado_str']}). Debés salir a las {calc['salida_estimada']} hs."
-            )
+            raise HTTPException(status_code=400, detail=f"Ya registraste tu entrada a las {asistencia.hora_llegada} hs (Llevás {calc['trabajado_str']}). Debés salir a las {calc['salida_estimada']} hs.")
+
         if not asistencia:
-            asistencia = models.Asistencia(
-                empleado_id=empleado.id,
-                fecha=hoy,
-                hora_llegada=hora_actual,
-                estado="Presente",
-                sincronizado=True,
-                foto_llegada=datos.foto_base64,
-                terminal_entrada=etiqueta_origen
-            )
-            db.add(asistencia)
+            db.add(models.Asistencia(
+                empleado_id=empleado.id, fecha=hoy, hora_llegada=hora_actual, estado="Presente",
+                sincronizado=True, foto_llegada=datos.foto_base64, terminal_entrada=etiqueta_origen
+            ))
         else:
-            asistencia.hora_llegada = hora_actual
-            asistencia.estado = "Presente"
-            asistencia.terminal_entrada = etiqueta_origen
+            asistencia.hora_llegada, asistencia.estado, asistencia.terminal_entrada = hora_actual, "Presente", etiqueta_origen
             if datos.foto_base64:
                 asistencia.foto_llegada = datos.foto_base64
-
         db.commit()
+
         calc = calcular_tiempos_jornada(hora_actual, None, hoy)
         aviso_foto = "Fotografía de ingreso registrada correctamente." if datos.foto_base64 else "Registro sin cámara."
         return {
@@ -1343,7 +1295,7 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
             "submensaje": f"Para completar tus 6 horas de trabajo, tu horario de salida hoy es a las {calc['salida_estimada']} hs. ({aviso_foto} | {terminal.nombre})"
         }
 
-    elif tipo == "salida":
+    elif tipo_accion == "salida":
         if not asistencia or not asistencia.hora_llegada:
             raise HTTPException(status_code=400, detail="No tenés una entrada registrada hoy. Primero debés marcar entrada.")
         if asistencia.hora_salida:
@@ -1368,215 +1320,97 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
         raise HTTPException(status_code=400, detail="Acción inválida.")
 
 # =====================================================================
-# EXCEL 1: EXPORTAR DATOS DE DÍAS SELECCIONADOS
+# EXCEL 1 Y EXCEL 2
 # =====================================================================
 @app.get("/rrhh/exportar-diario")
 def exportar_excel_diario(
-    desde: date,
-    hasta: date,
-    sector_id: int | None = None,
-    dni: str | None = None,
-    db: Session = Depends(get_db),
-    user: models.Encargado = Depends(obtener_permiso_reportes)
+    desde: date, hasta: date, sector_id: int | None = None, dni: str | None = None,
+    db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_reportes)
 ):
-    query = db.query(models.Asistencia).join(models.Empleado).filter(
-        models.Asistencia.fecha >= desde,
-        models.Asistencia.fecha <= hasta
-    )
+    query = db.query(models.Asistencia).join(models.Empleado).filter(models.Asistencia.fecha >= desde, models.Asistencia.fecha <= hasta)
     if sector_id:
         query = query.filter(models.Empleado.sector_id == sector_id)
     if dni and dni.strip():
         query = query.filter(models.Empleado.dni.contains(dni.strip()))
-
-    asistencias = query.order_by(
-        models.Asistencia.fecha.desc(),
-        models.Empleado.nombre_completo.asc()
-    ).all()
+    asistencias = query.order_by(models.Asistencia.fecha.desc(), models.Empleado.nombre_completo.asc()).all()
 
     output = io.StringIO()
     output.write('\ufeff')
     writer = csv.writer(output, delimiter=';')
-
-    writer.writerow([
-        "Fecha",
-        "CUIL",
-        "DNI",
-        "Apellido y Nombre",
-        "Estado",
-        "Hora Entrada",
-        "Hora Salida Real",
-        "Horas Trabajadas",
-        "Horas Restadas del Dia"
-    ])
+    writer.writerow(["Fecha", "CUIL", "DNI", "Apellido y Nombre", "Estado", "Hora Entrada", "Hora Salida Real", "Horas Trabajadas", "Horas Restadas del Dia"])
 
     for a in asistencias:
         emp = a.empleado
-        estado_real = a.estado if a.estado else "Presente"
-
-        if estado_real == "Presente" and a.hora_llegada:
-            calc = calcular_tiempos_jornada(a.hora_llegada, a.hora_salida, a.fecha)
-            min_trabajados = calc["minutos_totales"]
-            trabajado_str = calc["trabajado_str"]
+        est = a.estado or "Presente"
+        if est == "Presente" and a.hora_llegada:
+            c = calcular_tiempos_jornada(a.hora_llegada, a.hora_salida, a.fecha)
+            min_t, trab_str = c["minutos_totales"], c["trabajado_str"]
         else:
-            min_trabajados = 0
-            trabajado_str = "00h 00m"
-
-        if estado_real == "Licencia":
-            min_restados = 0
-        else:
-            min_restados = max(0, 360 - min_trabajados)
-
-        h_rest = min_restados // 60
-        m_rest = min_restados % 60
-        restadas_str = f"{h_rest:02d}h {m_rest:02d}m"
-
-        salida_real_txt = a.hora_salida if a.hora_salida else ""
-
+            min_t, trab_str = 0, "00h 00m"
+        min_r = 0 if est == "Licencia" else max(0, 360 - min_t)
         writer.writerow([
-            a.fecha.strftime("%d/%m/%Y"),
-            limpiar_solo_numeros(emp.legajo),
-            limpiar_solo_numeros(emp.dni),
-            (emp.nombre_completo or "").upper(),
-            estado_real,
-            a.hora_llegada or "",
-            salida_real_txt,
-            trabajado_str,
-            restadas_str
+            a.fecha.strftime("%d/%m/%Y"), limpiar_solo_numeros(emp.legajo), limpiar_solo_numeros(emp.dni),
+            (emp.nombre_completo or "").upper(), est, a.hora_llegada or "", a.hora_salida or "",
+            trab_str, f"{min_r // 60:02d}h {min_r % 60:02d}m"
         ])
 
     output.seek(0)
-    filename = f"Reporte_Asistencia_{desde}_al_{hasta}.csv"
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename=Reporte_Asistencia_{desde}_al_{hasta}.csv"})
 
-# =====================================================================
-# EXCEL 2: EXPORTACIÓN MENSUAL COMPLETA CON FÓRMULAS AUTOMÁTICAS
-# =====================================================================
 @app.get("/rrhh/exportar-mensual-hacienda")
 def exportar_mensual_hacienda(
-    mes: int | None = None,
-    anio: int | None = None,
-    desde: date | None = None,
-    hasta: date | None = None,
-    sector_id: int | None = None,
-    db: Session = Depends(get_db),
-    user: models.Encargado = Depends(obtener_permiso_reportes)
+    mes: int | None = None, anio: int | None = None, desde: date | None = None, hasta: date | None = None,
+    sector_id: int | None = None, db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_reportes)
 ):
     ahora = obtener_ahora_arg().date()
-    
-    if desde:
-        anio_calc = desde.year
-        mes_calc = desde.month
-    else:
-        anio_calc = anio if anio else ahora.year
-        mes_calc = mes if mes else ahora.month
-
+    anio_calc = desde.year if desde else (anio or ahora.year)
+    mes_calc = desde.month if desde else (mes or ahora.month)
     _, ultimo_dia = calendar.monthrange(anio_calc, mes_calc)
-    fecha_inicio_mes = date(anio_calc, mes_calc, 1)
-    fecha_fin_mes = date(anio_calc, mes_calc, ultimo_dia)
+    inicio, fin = date(anio_calc, mes_calc, 1), date(anio_calc, mes_calc, ultimo_dia)
 
-    feriados_mes_objs = db.query(models.Feriado).filter(
-        models.Feriado.fecha >= fecha_inicio_mes,
-        models.Feriado.fecha <= fecha_fin_mes
-    ).all()
-    fechas_feriados = {f.fecha for f in feriados_mes_objs}
+    fechas_feriados = {f.fecha for f in db.query(models.Feriado).filter(models.Feriado.fecha >= inicio, models.Feriado.fecha <= fin).all()}
+    dias_habiles = []
+    cur = inicio
+    while cur <= fin:
+        if cur.weekday() < 5 and cur not in fechas_feriados:
+            dias_habiles.append(cur)
+        cur += timedelta(days=1)
+    horas_del_mes = len(dias_habiles) * 6
 
-    dias_habiles_mes = []
-    dia_cursor = fecha_inicio_mes
-    while dia_cursor <= fecha_fin_mes:
-        if dia_cursor.weekday() < 5 and dia_cursor not in fechas_feriados:
-            dias_habiles_mes.append(dia_cursor)
-        dia_cursor += timedelta(days=1)
-
-    horas_del_mes = len(dias_habiles_mes) * 6
-
-    query_emp = db.query(models.Empleado).outerjoin(models.Sector).filter(models.Empleado.activo == True)
+    q_emp = db.query(models.Empleado).outerjoin(models.Sector).filter(models.Empleado.activo == True)
     if sector_id:
-        query_emp = query_emp.filter(models.Empleado.sector_id == sector_id)
-    empleados = query_emp.order_by(models.Sector.nombre.asc(), models.Empleado.nombre_completo.asc()).all()
+        q_emp = q_emp.filter(models.Empleado.sector_id == sector_id)
+    empleados = q_emp.order_by(models.Sector.nombre.asc(), models.Empleado.nombre_completo.asc()).all()
 
-    asistencias_mes = db.query(models.Asistencia).filter(
-        models.Asistencia.fecha >= fecha_inicio_mes,
-        models.Asistencia.fecha <= fecha_fin_mes
-    ).all()
-
-    asis_map = {}
-    for a in asistencias_mes:
-        asis_map[(a.empleado_id, a.fecha)] = a
+    asis_map = {(a.empleado_id, a.fecha): a for a in db.query(models.Asistencia).filter(models.Asistencia.fecha >= inicio, models.Asistencia.fecha <= fin).all()}
 
     output = io.StringIO()
     output.write('\ufeff')
     writer = csv.writer(output, delimiter=';')
-
-    writer.writerow([
-        "CUIL",
-        "NOMBRE COMPLETO",
-        "SECRETARIA",
-        "SECTOR",
-        "FUNCION",
-        "HORAS DEL MES",
-        "HORAS TRABAJADAS",
-        "HORAS DESCONTADAS/RESTANTES",
-        "HORAS ADICIONALES",
-        "HORAS A PAGAR"
-    ])
+    writer.writerow(["CUIL", "NOMBRE COMPLETO", "SECRETARIA", "SECTOR", "FUNCION", "HORAS DEL MES", "HORAS TRABAJADAS", "HORAS DESCONTADAS/RESTANTES", "HORAS ADICIONALES", "HORAS A PAGAR"])
 
     for idx, emp in enumerate(empleados, start=2):
-        minutos_trabajados_mes = 0
-
-        for dia_habil in dias_habiles_mes:
-            reg = asis_map.get((emp.id, dia_habil))
+        min_mes = 0
+        for d in dias_habiles:
+            reg = asis_map.get((emp.id, d))
             if reg:
-                estado_real = reg.estado if reg.estado else "Presente"
-                if estado_real == "Licencia":
-                    minutos_trabajados_mes += 360
-                elif estado_real == "Presente" and reg.hora_llegada:
-                    calc = calcular_tiempos_jornada(reg.hora_llegada, reg.hora_salida, reg.fecha)
-                    minutos_trabajados_mes += min(360, calc["minutos_totales"])
-
-        if minutos_trabajados_mes % 60 == 0:
-            horas_trabajadas_val = str(minutos_trabajados_mes // 60)
-        else:
-            horas_trabajadas_val = str(round(minutos_trabajados_mes / 60.0, 2)).replace('.', ',')
-
-        sec_nombre = (emp.sector.nombre if emp.sector else "SIN SECTOR").upper()
-        secretaria_txt = (getattr(emp, "secretaria", None) or "GOBIERNO").upper()
-        funcion_txt = (getattr(emp, "funcion", None) or "ADMINISTRATIVA").upper()
-
-        formula_descontadas = f"=F{idx}-G{idx}"
-        formula_a_pagar = f"=F{idx}-H{idx}+I{idx}"
-
+                est = reg.estado or "Presente"
+                if est == "Licencia":
+                    min_mes += 360
+                elif est == "Presente" and reg.hora_llegada:
+                    min_mes += min(360, calcular_tiempos_jornada(reg.hora_llegada, reg.hora_salida, reg.fecha)["minutos_totales"])
+        ht_val = str(min_mes // 60) if min_mes % 60 == 0 else str(round(min_mes / 60.0, 2)).replace('.', ',')
         writer.writerow([
-            limpiar_solo_numeros(emp.legajo),
-            (emp.nombre_completo or "").upper(),
-            secretaria_txt,
-            sec_nombre,
-            funcion_txt,
-            horas_del_mes,
-            horas_trabajadas_val,
-            formula_descontadas,
-            0,
-            formula_a_pagar
+            limpiar_solo_numeros(emp.legajo), (emp.nombre_completo or "").upper(),
+            (getattr(emp, "secretaria", None) or "GOBIERNO").upper(),
+            (emp.sector.nombre if emp.sector else "SIN SECTOR").upper(),
+            (getattr(emp, "funcion", None) or "ADMINISTRATIVA").upper(),
+            horas_del_mes, ht_val, f"=F{idx}-G{idx}", 0, f"=F{idx}-H{idx}+I{idx}"
         ])
 
     output.seek(0)
-    filename = f"Reporte_Mensual_{mes_calc:02d}_{anio_calc}.csv"
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename={filename}"}
-    )
+    return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename=Reporte_Mensual_{mes_calc:02d}_{anio_calc}.csv"})
 
 @app.get("/rrhh/exportar-liquidacion")
-def exportar_liquidacion_rrhh(
-    desde: date,
-    hasta: date,
-    sector_id: int | None = None,
-    dni: str | None = None,
-    db: Session = Depends(get_db),
-    user: models.Encargado = Depends(obtener_permiso_reportes)
-):
+def exportar_liquidacion_rrhh(desde: date, hasta: date, sector_id: int | None = None, dni: str | None = None, db: Session = Depends(get_db), user: models.Encargado = Depends(obtener_permiso_reportes)):
     return exportar_excel_diario(desde=desde, hasta=hasta, sector_id=sector_id, dni=dni, db=db, user=user)
