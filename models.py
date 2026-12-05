@@ -64,8 +64,19 @@ class Asistencia(Base):
     sincronizado = Column(Boolean, default=False)
     foto_llegada = Column(Text, nullable=True)
     foto_salida = Column(Text, nullable=True)
+    terminal_entrada = Column(String, nullable=True)
+    terminal_salida = Column(String, nullable=True)
 
     empleado = relationship("Empleado", back_populates="asistencias")
+
+class TerminalAutorizada(Base):
+    __tablename__ = "terminales_autorizadas"
+    id = Column(Integer, primary_key=True, index=True)
+    nombre = Column(String, unique=True, index=True)
+    llave_token = Column(String, unique=True, index=True)
+    activa = Column(Boolean, default=True)
+    creada_el = Column(String)
+    ultimo_uso = Column(String, nullable=True)
 
 class AuditoriaLog(Base):
     __tablename__ = "auditoria_logs"

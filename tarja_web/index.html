@@ -36,42 +36,69 @@
         </div>
     </nav>
 
-    <!-- VISTA 1: TERMINAL EMPLEADOS -->
-    <div id="vista-kiosco" class="max-w-lg mx-auto mt-8 bg-white p-7 rounded-2xl shadow-xl border border-slate-200/80 border-t-4 border-t-green-700 text-center mb-12">
-        <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Terminal de Autogestión</h2>
-        <p class="text-slate-500 text-sm mt-1 mb-4">Ingrese su DNI sin puntos y mire hacia la cámara para registrar su asistencia</p>
+    <!-- VISTA 1: TERMINAL EMPLEADOS (CON BLOQUEO DE PC NO AUTORIZADA) -->
+    <div id="vista-kiosco" class="max-w-lg mx-auto mt-8 mb-12 px-3">
 
-        <div class="bg-slate-900 text-emerald-400 font-mono text-4xl font-bold py-3.5 rounded-xl mb-4 shadow-inner tracking-wider border border-slate-800" id="reloj-vivo">
-            00:00:00
-        </div>
-
-        <div class="relative mx-auto w-64 h-48 bg-slate-900 rounded-xl overflow-hidden border-2 border-green-700 shadow-md mb-3">
-            <video id="video-camara" autoplay playsinline muted class="w-full h-full object-cover"></video>
-            <canvas id="canvas-foto" width="320" height="240" class="hidden"></canvas>
-            <div id="estado-camara" class="absolute bottom-0 inset-x-0 bg-slate-950/80 text-white text-xs py-1.5 font-medium">
-                Cámara activa para verificación de identidad
+        <!-- PANTALLA DE BLOQUEO SI LA PC NO ESTÁ AUTORIZADA -->
+        <div id="kiosco-bloqueado" class="bg-white p-8 rounded-2xl shadow-xl border border-slate-200 border-t-8 border-t-red-700 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 text-red-700 flex items-center justify-center font-extrabold text-2xl">
+                !
             </div>
-        </div>
-
-        <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
-            Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.
-        </div>
-
-        <input type="number" id="dni-kiosco" placeholder="N° de DNI" autofocus
-            class="w-full text-center text-3xl font-bold p-3.5 border-2 border-slate-300 rounded-xl mb-4 focus:border-green-700 focus:outline-none transition">
-
-        <div class="grid grid-cols-2 gap-3.5 mb-3.5">
-            <button onclick="registrarFichaje('entrada')" class="bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
-                MARCAR ENTRADA
-            </button>
-            <button onclick="registrarFichaje('salida')" class="bg-amber-600 hover:bg-amber-700 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
-                MARCAR SALIDA
+            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight mb-2">Equipo No Autorizado</h2>
+            <p class="text-slate-600 text-sm leading-relaxed mb-5">
+                Esta computadora o dispositivo no está habilitado como terminal oficial de fichaje de la Municipalidad de Tartagal.
+            </p>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 text-left space-y-1.5 mb-6">
+                <p class="font-bold text-slate-800">¿Es una PC oficial de la Municipalidad?</p>
+                <p>1. Presione <b>Iniciar Sesión</b> con una cuenta de <b>Administrador Total</b>.</p>
+                <p>2. Ingrese a la pestaña <b>6. PCs Autorizadas</b>.</p>
+                <p>3. Escriba el nombre de esta oficina y presione <b>Autorizar ESTA PC</b>.</p>
+            </div>
+            <button onclick="verificarTerminalActual()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold px-5 py-2.5 rounded-lg text-xs transition">
+                Reintentar Verificación
             </button>
         </div>
 
-        <button onclick="registrarFichaje('consulta')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 rounded-xl text-sm shadow tracking-wide">
-            CONSULTAR MIS HORAS TRABAJADAS HOY Y EN EL MES
-        </button>
+        <!-- TERMINAL HABILITADA -->
+        <div id="kiosco-habilitado" class="hidden bg-white p-7 rounded-2xl shadow-xl border border-slate-200/80 border-t-4 border-t-green-700 text-center">
+            <div class="inline-block bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-2" id="badge-nombre-terminal">
+                TERMINAL AUTORIZADA
+            </div>
+            <h2 class="text-2xl font-extrabold text-slate-800 tracking-tight">Terminal de Autogestión</h2>
+            <p class="text-slate-500 text-sm mt-1 mb-4">Ingrese su DNI sin puntos y mire hacia la cámara para registrar su asistencia</p>
+
+            <div class="bg-slate-900 text-emerald-400 font-mono text-4xl font-bold py-3.5 rounded-xl mb-4 shadow-inner tracking-wider border border-slate-800" id="reloj-vivo">
+                00:00:00
+            </div>
+
+            <div class="relative mx-auto w-64 h-48 bg-slate-900 rounded-xl overflow-hidden border-2 border-green-700 shadow-md mb-3">
+                <video id="video-camara" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                <canvas id="canvas-foto" width="320" height="240" class="hidden"></canvas>
+                <div id="estado-camara" class="absolute bottom-0 inset-x-0 bg-slate-950/80 text-white text-xs py-1.5 font-medium">
+                    Cámara activa para verificación de identidad
+                </div>
+            </div>
+
+            <div class="bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium px-3.5 py-2.5 rounded-xl mb-5">
+                Aviso: Al confirmar Entrada o Salida se capturará una fotografía de auditoría asociada a su DNI.
+            </div>
+
+            <input type="number" id="dni-kiosco" placeholder="N° de DNI" autofocus
+                class="w-full text-center text-3xl font-bold p-3.5 border-2 border-slate-300 rounded-xl mb-4 focus:border-green-700 focus:outline-none transition">
+
+            <div class="grid grid-cols-2 gap-3.5 mb-3.5">
+                <button onclick="registrarFichaje('entrada')" class="bg-emerald-700 hover:bg-emerald-800 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
+                    MARCAR ENTRADA
+                </button>
+                <button onclick="registrarFichaje('salida')" class="bg-amber-600 hover:bg-amber-700 active:scale-95 transition text-white font-bold py-4 rounded-xl text-base shadow-md tracking-wide">
+                    MARCAR SALIDA
+                </button>
+            </div>
+
+            <button onclick="registrarFichaje('consulta')" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 rounded-xl text-sm shadow tracking-wide">
+                CONSULTAR MIS HORAS TRABAJADAS HOY Y EN EL MES
+            </button>
+        </div>
     </div>
 
     <!-- MODAL DE CONFIRMACIÓN DE FICHAJE (15 SEGUNDOS + BOTÓN X) -->
@@ -130,22 +157,25 @@
                     <h2 class="text-2xl font-extrabold text-slate-800 mt-1 tracking-tight">Panel de Gestión Municipal</h2>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="cambiarSubPestanaAdmin('reportes')" id="btn-sub-reportes" class="bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-lg text-xs shadow-sm transition">
+                    <button onclick="cambiarSubPestanaAdmin('reportes')" id="btn-sub-reportes" class="bg-slate-800 text-white font-semibold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">
                         1. Reportes y Licencias
                     </button>
-                    <button onclick="cambiarSubPestanaAdmin('personal')" id="btn-sub-personal" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
+                    <button onclick="cambiarSubPestanaAdmin('personal')" id="btn-sub-personal" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
                         2. Padrón y Carga Masiva
                     </button>
-                    <button onclick="cambiarSubPestanaAdmin('catalogos')" id="btn-sub-catalogos" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
+                    <button onclick="cambiarSubPestanaAdmin('catalogos')" id="btn-sub-catalogos" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
                         3. Secretarías y Feriados
                     </button>
-                    <button onclick="cambiarSubPestanaAdmin('usuarios')" id="btn-sub-usuarios" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
+                    <button onclick="cambiarSubPestanaAdmin('usuarios')" id="btn-sub-usuarios" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
                         4. Usuarios y Claves
                     </button>
-                    <button onclick="cambiarSubPestanaAdmin('auditoria')" id="btn-sub-auditoria" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
+                    <button onclick="cambiarSubPestanaAdmin('auditoria')" id="btn-sub-auditoria" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
                         5. Auditoría Total
                     </button>
-                    <button onclick="cerrarSesionRRHH()" class="bg-red-700 hover:bg-red-800 text-white font-bold px-4 py-2.5 rounded-lg text-xs shadow-sm transition">
+                    <button onclick="cambiarSubPestanaAdmin('terminales')" id="btn-sub-terminales" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition hidden">
+                        6. PCs Autorizadas
+                    </button>
+                    <button onclick="cerrarSesionRRHH()" class="bg-red-700 hover:bg-red-800 text-white font-bold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition">
                         Cerrar Sesión
                     </button>
                 </div>
@@ -166,7 +196,6 @@
                         </button>
                     </div>
                     
-                    <!-- Atajos de fechas -->
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                         <button onclick="seleccionarPeriodo('dia')" class="bg-slate-50 hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold py-2 px-3 rounded-lg text-xs transition">
                             Día de Hoy
@@ -182,7 +211,6 @@
                         </button>
                     </div>
 
-                    <!-- Filtros de Rango -->
                     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 mb-5">
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Sector Municipal</label>
@@ -204,7 +232,6 @@
                         </div>
                     </div>
 
-                    <!-- 3 Botones Claros para el Rango de Días Seleccionados -->
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <button onclick="verTablaEnVivo()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3.5 px-4 rounded-lg shadow-sm text-sm transition tracking-wide">
                             Ver en Pantalla (Días Seleccionados)
@@ -217,7 +244,6 @@
                         </button>
                     </div>
 
-                    <!-- Tabla de resultados en pantalla -->
                     <div id="contenedor-tabla-vivo" class="mt-6 hidden">
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
                             <table class="w-full text-left border-collapse text-sm">
@@ -469,7 +495,7 @@
                 <div class="flex justify-between items-center mb-4">
                     <div>
                         <h3 class="text-xl font-extrabold text-slate-800">Registro de Auditoría del Sistema</h3>
-                        <p class="text-slate-500 text-xs">Historial de quién realizó cada alta, modificación de horario, licencia, feriado o bloqueo de usuario con su justificación.</p>
+                        <p class="text-slate-500 text-xs">Historial de quién realizó cada alta, modificación de horario, licencia, feriado, terminal o bloqueo de usuario.</p>
                     </div>
                     <button onclick="cargarAuditoriaWeb()" class="bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-lg">Actualizar</button>
                 </div>
@@ -485,6 +511,52 @@
                             </tr>
                         </thead>
                         <tbody id="tbody-auditoria" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- SUB-PESTAÑA 6: AUTORIZACIÓN DE TERMINALES (LLAVE POR PC) -->
+            <div id="subvista-terminales" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 border-l-8 border-l-emerald-700 hidden">
+                <h3 class="text-xl font-extrabold text-slate-800 mb-1">PCs Autorizadas como Terminales de Fichaje (Exclusivo Admin Total)</h3>
+                <p class="text-slate-500 text-xs mb-5">Solo las computadoras habilitadas aquí pueden registrar entradas y salidas de empleados. Ningún celular o PC externa podrá fichar sin esta llave.</p>
+
+                <!-- Estado actual de ESTA PC -->
+                <div id="estado-pc-actual" class="p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-slate-50 border-slate-200">
+                    <div>
+                        <span class="text-xs font-bold uppercase text-slate-500 block">Estado de esta computadora</span>
+                        <span id="texto-estado-pc-actual" class="font-extrabold text-sm text-slate-800">Verificando...</span>
+                    </div>
+                    <button onclick="quitarLlaveLocal()" id="btn-quitar-llave-local" class="hidden bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3.5 py-2 rounded-lg text-xs">
+                        Desvincular llave de este navegador
+                    </button>
+                </div>
+
+                <!-- Formulario para autorizar ESTA PC -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-emerald-50/70 p-4 rounded-xl border border-emerald-200 mb-6">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-emerald-900 uppercase mb-1">Nombre / Ubicación de esta PC</label>
+                        <input type="text" id="nueva-terminal-nombre" placeholder="Ej: PC HALL CENTRAL / PC MESA DE ENTRADA / PC OBRAS PÚBLICAS" class="w-full p-2.5 border border-emerald-300 rounded-lg bg-white text-sm">
+                    </div>
+                    <div class="flex items-end">
+                        <button onclick="autorizarEstaPC()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2.5 px-4 rounded-lg text-sm shadow transition">
+                            Autorizar ESTA PC como Terminal
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Tabla de PCs registradas -->
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-100 text-xs uppercase">
+                            <tr>
+                                <th class="p-3">Nombre de la Terminal</th>
+                                <th class="p-3">Autorizada el</th>
+                                <th class="p-3">Último Fichaje</th>
+                                <th class="p-3">Estado</th>
+                                <th class="p-3 text-center">Control Remoto</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-terminales" class="divide-y"></tbody>
                     </table>
                 </div>
             </div>
@@ -550,7 +622,6 @@
 
     <script>
         const API_BASE = "https://tarja-api.onrender.com";
-        // Sesión persistente en localStorage: solo se cierra cuando el operador toca "Cerrar Sesión"
         let tokenAdmin = localStorage.getItem('tarja_rrhh_token') || null;
         let rolActual = localStorage.getItem('tarja_operador_rol') || 'reportes';
         let operadorActual = localStorage.getItem('tarja_operador_nombre') || 'OPERADOR';
@@ -558,6 +629,8 @@
         let camaraLista = false;
         let intervaloModalKiosco = null;
         let panelInicializado = false;
+        let terminalAutorizada = false;
+        let nombreTerminalActual = null;
 
         (function inicializarSelectorMes() {
             const hoy = new Date();
@@ -582,12 +655,167 @@
         }
         actualizarBarraSesion();
 
-        // Mantiene despierto el servidor y la base de datos cada 15 segundos mientras la web esté abierta
+        // Ping cada 15 segundos para mantener activos Render y Neon
         fetch(`${API_BASE}/ping`).catch(() => {});
         setInterval(() => {
             fetch(`${API_BASE}/ping`).catch(() => {});
         }, 15000);
 
+        // ==========================================
+        // VERIFICACIÓN Y GESTIÓN DE TERMINAL AUTORIZADA
+        // ==========================================
+        function aplicarEstadoTerminalUI(autorizada, nombre) {
+            terminalAutorizada = autorizada;
+            nombreTerminalActual = nombre;
+
+            document.getElementById('kiosco-bloqueado').classList.toggle('hidden', autorizada);
+            document.getElementById('kiosco-habilitado').classList.toggle('hidden', !autorizada);
+
+            if (autorizada) {
+                document.getElementById('badge-nombre-terminal').innerText = `TERMINAL: ${nombre}`;
+                if (!camaraLista) iniciarCamara();
+            }
+
+            const cajaEstado = document.getElementById('estado-pc-actual');
+            const txtEstado = document.getElementById('texto-estado-pc-actual');
+            const btnQuitar = document.getElementById('btn-quitar-llave-local');
+            if (cajaEstado && txtEstado) {
+                if (autorizada) {
+                    cajaEstado.className = "p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-emerald-50 border-emerald-300";
+                    txtEstado.className = "font-extrabold text-sm text-emerald-900";
+                    txtEstado.innerText = `AUTORIZADA COMO: ${nombre}`;
+                    btnQuitar.classList.remove('hidden');
+                } else {
+                    cajaEstado.className = "p-4 rounded-xl border mb-5 flex flex-wrap justify-between items-center gap-3 bg-red-50 border-red-200";
+                    txtEstado.className = "font-extrabold text-sm text-red-800";
+                    txtEstado.innerText = "NO AUTORIZADA (Bloqueada para fichaje de empleados)";
+                    btnQuitar.classList.add('hidden');
+                }
+            }
+        }
+
+        async function verificarTerminalActual() {
+            const llave = localStorage.getItem('tarja_terminal_token');
+            if (!llave) {
+                aplicarEstadoTerminalUI(false, null);
+                return;
+            }
+            try {
+                const res = await fetch(`${API_BASE}/kiosco/verificar-terminal?token=${encodeURIComponent(llave)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data.autorizada) {
+                        aplicarEstadoTerminalUI(true, data.nombre);
+                    } else {
+                        aplicarEstadoTerminalUI(false, null);
+                    }
+                }
+            } catch (e) {
+                // Si hubo error momentáneo de red, no borramos la llave local
+            }
+        }
+        verificarTerminalActual();
+
+        async function autorizarEstaPC() {
+            const nombre = document.getElementById('nueva-terminal-nombre').value.trim();
+            if (!nombre) {
+                alert("Escriba un nombre para identificar esta PC (Ej: PC Hall Central).");
+                return;
+            }
+            const res = await fetch(`${API_BASE}/admin/terminales`, {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + tokenAdmin,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({nombre: nombre})
+            });
+            const data = await res.json();
+            if (res.ok) {
+                localStorage.setItem('tarja_terminal_token', data.llave_token);
+                document.getElementById('nueva-terminal-nombre').value = '';
+                aplicarEstadoTerminalUI(true, data.nombre);
+                cargarTerminalesWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo autorizar esta PC.");
+            }
+        }
+
+        function quitarLlaveLocal() {
+            if (!confirm("¿Desvincular la llave guardada en este navegador? Esta PC dejará de poder fichar.")) return;
+            localStorage.removeItem('tarja_terminal_token');
+            aplicarEstadoTerminalUI(false, null);
+        }
+
+        async function cargarTerminalesWeb() {
+            await verificarTerminalActual();
+            const res = await fetch(`${API_BASE}/admin/terminales`, {
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            if (res.ok) {
+                const lista = await res.json();
+                const tbody = document.getElementById('tbody-terminales');
+                tbody.innerHTML = lista.length === 0
+                    ? '<tr><td colspan="5" class="p-4 text-center text-slate-400">No hay PCs autorizadas todavía.</td></tr>'
+                    : '';
+                lista.forEach(t => {
+                    const badge = t.activa
+                        ? `<span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold">Autorizada</span>`
+                        : `<span class="bg-red-100 text-red-800 px-2.5 py-0.5 rounded text-xs font-bold">Revocada</span>`;
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 ${!t.activa ? 'opacity-60 bg-red-50/30' : ''}">
+                            <td class="p-3 font-bold text-slate-800">${t.nombre}</td>
+                            <td class="p-3 font-mono text-xs">${t.creada_el}</td>
+                            <td class="p-3 font-mono text-xs text-slate-600">${t.ultimo_uso}</td>
+                            <td class="p-3">${badge}</td>
+                            <td class="p-3 text-center space-x-1.5">
+                                <button onclick="cambiarEstadoTerminalWeb(${t.id}, '${t.nombre.replace(/'/g, "\\'")}')" class="${t.activa ? 'bg-amber-100 hover:bg-amber-200 text-amber-900' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800'} font-bold px-2.5 py-1 rounded text-xs">
+                                    ${t.activa ? 'Revocar' : 'Reactivar'}
+                                </button>
+                                <button onclick="eliminarTerminalWeb(${t.id}, '${t.nombre.replace(/'/g, "\\'")}')" class="bg-red-100 hover:bg-red-200 text-red-800 font-bold px-2.5 py-1 rounded text-xs">
+                                    Eliminar
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        async function cambiarEstadoTerminalWeb(id, nombre) {
+            if (!confirm(`¿Desea cambiar el estado (Revocar / Reactivar) de la PC "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/terminales/${id}/estado`, {
+                method: 'PUT',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarTerminalesWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo cambiar el estado.");
+            }
+        }
+
+        async function eliminarTerminalWeb(id, nombre) {
+            if (!confirm(`¿Eliminar definitivamente la autorización de la PC "${nombre}"?`)) return;
+            const res = await fetch(`${API_BASE}/admin/terminales/${id}`, {
+                method: 'DELETE',
+                headers: {'Authorization': 'Bearer ' + tokenAdmin}
+            });
+            const data = await res.json();
+            if (res.ok) {
+                await cargarTerminalesWeb();
+                alert(data.mensaje);
+            } else {
+                alert(data.detail || "No se pudo eliminar.");
+            }
+        }
+
+        // ==========================================
+        // CÁMARA Y KIOSCO
+        // ==========================================
         async function iniciarCamara() {
             const video = document.getElementById('video-camara');
             const estado = document.getElementById('estado-camara');
@@ -601,7 +829,6 @@
                 estado.innerText = "Cámara no detectada en este equipo";
             }
         }
-        iniciarCamara();
 
         function capturarFotoBase64() {
             if (!camaraLista) return null;
@@ -618,7 +845,8 @@
         }
 
         setInterval(() => {
-            document.getElementById('reloj-vivo').innerText = new Date().toLocaleTimeString('es-AR', {hour12: false});
+            const rel = document.getElementById('reloj-vivo');
+            if (rel) rel.innerText = new Date().toLocaleTimeString('es-AR', {hour12: false});
         }, 1000);
 
         document.getElementById('dni-kiosco').addEventListener('keypress', function (e) {
@@ -647,14 +875,16 @@
 
             actualizarBarraSesion();
             if (esKiosco) {
-                document.getElementById('dni-kiosco').focus();
+                verificarTerminalActual().then(() => {
+                    if (terminalAutorizada) document.getElementById('dni-kiosco').focus();
+                });
             } else {
                 verificarEstadoLogin();
             }
         }
 
         function cambiarSubPestanaAdmin(sub) {
-            ['reportes', 'personal', 'catalogos', 'usuarios', 'auditoria'].forEach(nombre => {
+            ['reportes', 'personal', 'catalogos', 'usuarios', 'auditoria', 'terminales'].forEach(nombre => {
                 const vista = document.getElementById(`subvista-${nombre}`);
                 const btn = document.getElementById(`btn-sub-${nombre}`);
                 if (!vista || !btn) return;
@@ -662,17 +892,17 @@
                 vista.classList.toggle('hidden', !activo);
                 if (!btn.classList.contains('hidden')) {
                     btn.className = activo
-                        ? "bg-slate-800 text-white font-semibold px-4 py-2.5 rounded-lg text-xs shadow-sm transition"
-                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-2.5 rounded-lg text-xs border border-slate-300 transition";
+                        ? "bg-slate-800 text-white font-semibold px-3.5 py-2.5 rounded-lg text-xs shadow-sm transition"
+                        : "bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-3.5 py-2.5 rounded-lg text-xs border border-slate-300 transition";
                 }
             });
             if (sub === 'auditoria') cargarAuditoriaWeb();
             if (sub === 'usuarios') cargarOperadoresWeb();
             if (sub === 'personal') cargarEmpleadosWeb();
             if (sub === 'catalogos') cargarFeriadosWeb();
+            if (sub === 'terminales') cargarTerminalesWeb();
         }
 
-        // PANTALLA EMERGENTE DEL KIOSCO (15 SEGUNDOS + BOTÓN X)
         function mostrarModalKiosco({ tipoEstilo = 'exito', htmlContenido = '' }) {
             clearInterval(intervaloModalKiosco);
 
@@ -712,12 +942,18 @@
             modal.classList.add('hidden');
             modal.classList.remove('flex');
             const input = document.getElementById('dni-kiosco');
-            if (input && !document.getElementById('vista-kiosco').classList.contains('hidden')) {
+            if (input && terminalAutorizada && !document.getElementById('vista-kiosco').classList.contains('hidden')) {
                 input.focus();
             }
         }
 
         async function registrarFichaje(tipo) {
+            const llaveTerminal = localStorage.getItem('tarja_terminal_token');
+            if (!llaveTerminal || !terminalAutorizada) {
+                aplicarEstadoTerminalUI(false, null);
+                return;
+            }
+
             const input = document.getElementById('dni-kiosco');
             const dni = input.value.trim();
 
@@ -757,9 +993,19 @@
                 const res = await fetch(`${API_BASE}/kiosco/fichar`, {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({dni: dni, tipo: tipo, foto_base64: valorFotoParaBD})
+                    body: JSON.stringify({
+                        dni: dni,
+                        tipo: tipo,
+                        foto_base64: valorFotoParaBD,
+                        terminal_token: llaveTerminal
+                    })
                 });
                 const data = await res.json();
+
+                if (res.status === 403) {
+                    aplicarEstadoTerminalUI(false, null);
+                    return;
+                }
 
                 if (res.ok) {
                     input.value = "";
@@ -796,6 +1042,9 @@
             }
         }
 
+        // ==========================================
+        // SESIÓN ADMINISTRATIVA PERSISTENTE
+        // ==========================================
         async function iniciarSesionRRHH() {
             const u = document.getElementById('user-rrhh').value.trim();
             const p = document.getElementById('pass-rrhh').value.trim();
@@ -870,6 +1119,7 @@
             document.getElementById('btn-abrir-licencia').classList.toggle('hidden', !puedeCargar);
             document.getElementById('btn-sub-usuarios').classList.toggle('hidden', !esAdminTotal);
             document.getElementById('btn-sub-auditoria').classList.toggle('hidden', !esAdminTotal);
+            document.getElementById('btn-sub-terminales').classList.toggle('hidden', !esAdminTotal);
 
             let etiquetaRol = "SOLO REPORTES";
             if (esAdminTotal) etiquetaRol = "ADMINISTRADOR TOTAL";
@@ -1006,7 +1256,6 @@
                 return;
             }
 
-            // Si ya estaba inicializado en esta carga, mostramos el panel sin volver a reiniciar pestañas ni pedir login
             if (panelInicializado) {
                 loginBox.classList.add('hidden');
                 panelBox.classList.remove('hidden');
@@ -1029,16 +1278,13 @@
                     panelBox.classList.remove('hidden');
                     actualizarBarraSesion();
                 } else if (res.status === 401 || res.status === 403) {
-                    // Solo cerramos sesión si el servidor rechaza explícitamente el token
                     cerrarSesionRRHH();
                 } else {
-                    // Si hubo un error temporal del servidor (ej. 502/503), no borramos la sesión
                     loginBox.classList.add('hidden');
                     panelBox.classList.remove('hidden');
                     actualizarBarraSesion();
                 }
             } catch (e) {
-                // Ante un microcorte de red, conservamos la sesión abierta
                 configurarBotonesSegunRol();
                 loginBox.classList.add('hidden');
                 panelBox.classList.remove('hidden');
@@ -1449,6 +1695,8 @@
                         : ``;
 
                     const cuilLimpio = (a.legajo || '').toString().replace(/[^0-9]/g, '');
+                    const pcInTxt = a.terminal_entrada ? `<br><span class="text-[11px] text-slate-400">PC: ${a.terminal_entrada}</span>` : '';
+                    const pcOutTxt = a.terminal_salida ? `<br><span class="text-[11px] text-slate-400">PC: ${a.terminal_salida}</span>` : '';
 
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-50">
@@ -1456,8 +1704,8 @@
                             <td class="p-3.5 font-mono"><b>${a.dni || 'Sin DNI'}</b><br><span class="text-xs text-slate-500">CUIL: ${cuilLimpio || '-'}</span></td>
                             <td class="p-3.5 font-bold text-slate-800">${a.nombre}</td>
                             <td class="p-3.5 text-xs font-semibold text-green-800">${a.sector}</td>
-                            <td class="p-3.5"><span class="text-emerald-700 font-bold">${a.hora_llegada || '-'}</span><br><span class="text-xs text-slate-500">Sale 6hs: ${a.salida_estimada || '-'}</span></td>
-                            <td class="p-3.5 text-orange-600 font-semibold">${a.hora_salida || (a.en_curso ? 'Trabajando...' : '-')}</td>
+                            <td class="p-3.5"><span class="text-emerald-700 font-bold">${a.hora_llegada || '-'}</span><br><span class="text-xs text-slate-500">Sale 6hs: ${a.salida_estimada || '-'}</span>${pcInTxt}</td>
+                            <td class="p-3.5 text-orange-600 font-semibold">${a.hora_salida || (a.en_curso ? 'Trabajando...' : '-')}${pcOutTxt}</td>
                             <td class="p-3.5 font-bold ${a.en_curso ? 'text-blue-700' : 'text-emerald-800'}">${a.estado !== 'Presente' ? a.estado : a.tiempo_trabajado}</td>
                             <td class="p-3.5 text-center whitespace-nowrap">${btnFotoIn}${btnFotoOut}${btnCorregir}</td>
                         </tr>
