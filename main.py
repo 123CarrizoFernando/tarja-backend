@@ -17,7 +17,6 @@ import csv
 import re
 import calendar
 import secrets
-import math
 
 from pydantic import BaseModel
 from reportlab.lib.pagesizes import A4
@@ -42,6 +41,10 @@ with engine.connect() as conn:
         conn.execute(text("ALTER TABLE empleados ADD COLUMN IF NOT EXISTS funcion TEXT DEFAULT 'ADMINISTRATIVA'"))
         conn.execute(text("ALTER TABLE encargados ADD COLUMN IF NOT EXISTS nombre_completo TEXT"))
         conn.execute(text("ALTER TABLE encargados ADD COLUMN IF NOT EXISTS activo BOOLEAN DEFAULT TRUE"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS tipo TEXT DEFAULT 'PC'"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS sector_nombre TEXT"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ip_registro TEXT"))
+        conn.execute(text("ALTER TABLE terminales_autorizadas ADD COLUMN IF NOT EXISTS ultima_ip TEXT"))
         conn.commit()
     except Exception as e:
         print("Aviso migración:", e)
@@ -75,7 +78,7 @@ def limpiar_solo_numeros(valor: str | None) -> str:
     return re.sub(r'[^0-9]', '', str(valor))
 
 def obtener_ip_cliente(request: Request) -> str:
-    """Obtiene la IP pública real del usuario atravesando el proxy de Render."""
+    """Obtiene la IP pública real del dispositivo (PC o Celular) atravesando el proxy de Render."""
     x_forwarded = request.headers.get("x-forwarded-for")
     if x_forwarded:
         return x_forwarded.split(",")[0].strip()
@@ -83,112 +86,6 @@ def obtener_ip_cliente(request: Request) -> str:
     if x_real:
         return x_real.strip()
     return request.client.host if request.client else "desconocida"
-
-def calcular_distancia_metros(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    """Fórmula de Haversine: distancia exacta en metros entre dos coordenadas GPS."""
-    radio_tierra = 6371000.0
-    phi1 = math.radians(lat1)
-    phi2 = math.radians(lat2)
-    d_phi = math.radians(lat2 - lat1)
-    d_lambda = math.radians(lon2 - lon1)
-    a = math.sin(d_phi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * (math.sin(d_lambda / 2.0) ** 2)
-    c = 2.0 * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
-    return radio_tierra * c
-
-def validar_origen_kiosco(
-    db: Session,
-    request: Request,
-    terminal_token: str | None = None,
-    lat: float | None = None,
-    lng: float | None = None
-):
-    """
-    Valida acceso por 3 vías en orden de prioridad:
-    1) Llave de PC Autorizada
-    2) IP pública del Wi-Fi de la Municipalidad
-    3) Coordenadas GPS dentro del radio de una Zona Autorizada
-    """
-    ip_real = obtener_ip_cliente(request)
-
-    # 1. PC Autorizada
-    token_limpio = (terminal_token or "").strip()
-    if token_limpio:
-        terminal = db.query(models.TerminalAutorizada).filter(
-            models.TerminalAutorizada.llave_token == token_limpio,
-            models.TerminalAutorizada.activa == True
-        ).first()
-        if terminal:
-            return {
-                "autorizada": True,
-                "metodo": "pc",
-                "nombre": terminal.nombre,
-                "etiqueta_registro": terminal.nombre,
-                "ip": ip_real,
-                "terminal_obj": terminal,
-                "detalle": None
-            }
-
-    # 2. Red Wi-Fi Municipal (IP Pública)
-    if ip_real:
-        red = db.query(models.RedAutorizada).filter(
-            models.RedAutorizada.ip_publica == ip_real,
-            models.RedAutorizada.activa == True
-        ).first()
-        if red:
-            return {
-                "autorizada": True,
-                "metodo": "wifi",
-                "nombre": f"WI-FI {red.nombre}",
-                "etiqueta_registro": f"WI-FI {red.nombre} ({ip_real})",
-                "ip": ip_real,
-                "terminal_obj": None,
-                "detalle": None
-            }
-
-    # 3. Zona GPS Autorizada
-    if lat is not None and lng is not None:
-        zonas = db.query(models.ZonaGPS).filter(models.ZonaGPS.activa == True).all()
-        zona_mas_cercana = None
-        menor_distancia = None
-
-        for z in zonas:
-            dist = calcular_distancia_metros(lat, lng, z.latitud, z.longitud)
-            if menor_distancia is None or dist < menor_distancia:
-                menor_distancia = dist
-                zona_mas_cercana = z
-
-        if zona_mas_cercana and menor_distancia is not None and menor_distancia <= zona_mas_cercana.radio_metros:
-            dist_int = int(round(menor_distancia))
-            return {
-                "autorizada": True,
-                "metodo": "gps",
-                "nombre": f"GPS {zona_mas_cercana.nombre} (a {dist_int}m)",
-                "etiqueta_registro": f"GPS {zona_mas_cercana.nombre} ({dist_int}m | IP: {ip_real})",
-                "ip": ip_real,
-                "terminal_obj": None,
-                "detalle": None
-            }
-
-        if zona_mas_cercana and menor_distancia is not None:
-            return {
-                "autorizada": False,
-                "metodo": None,
-                "nombre": None,
-                "etiqueta_registro": None,
-                "ip": ip_real,
-                "terminal_obj": None,
-                "detalle": f"Fuera de rango GPS: estás a {int(round(menor_distancia))} m de {zona_mas_cercana.nombre} (máximo permitido: {zona_mas_cercana.radio_metros} m)."
-            }
-
-    return {
-        "autorizada": False,
-        "metodo": None,
-        "nombre": None,
-        "etiqueta_registro": None,
-        "ip": ip_real,
-        "terminal_obj": None,
-        "detalle": "Equipo no autorizado. Conéctese al Wi-Fi de la Municipalidad, valide su GPS en el edificio o utilice una PC habilitada."
-    }
 
 def registrar_auditoria(db: Session, usuario_obj: models.Encargado, accion: str, detalle: str):
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
@@ -323,16 +220,8 @@ class FeriadoNuevo(BaseModel):
 
 class TerminalNueva(BaseModel):
     nombre: str
-
-class RedNueva(BaseModel):
-    nombre: str
-    ip_publica: str
-
-class ZonaGPSNueva(BaseModel):
-    nombre: str
-    latitud: float
-    longitud: float
-    radio_metros: int = 60
+    tipo: str = "PC" # "PC" o "CELULAR"
+    sector_nombre: str | None = None
 
 class AsistenciaManualAdmin(BaseModel):
     dni: str
@@ -366,8 +255,6 @@ class FichajeKioscoRequest(BaseModel):
     tipo: str
     foto_base64: str | None = None
     terminal_token: str | None = None
-    latitud: float | None = None
-    longitud: float | None = None
 
 class ImportacionMasivaTexto(BaseModel):
     csv_texto: str
@@ -414,58 +301,66 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     }
 
 # ==========================================
-# CONTROL DE ACCESO: PCs AUTORIZADAS, WI-FI (IP) Y ZONAS GPS
+# EQUIPOS HABILITADOS (PC O CELULAR POR SECTOR CON REGISTRO DE IP)
 # ==========================================
 @app.get("/kiosco/verificar-terminal")
-def verificar_terminal_publica(
-    request: Request,
-    token: str | None = None,
-    lat: float | None = None,
-    lng: float | None = None,
-    db: Session = Depends(get_db)
-):
-    res = validar_origen_kiosco(db, request, token, lat, lng)
-    hay_gps = db.query(models.ZonaGPS).filter(models.ZonaGPS.activa == True).count() > 0
+def verificar_terminal_publica(request: Request, token: str | None = None, db: Session = Depends(get_db)):
+    if not token or not token.strip():
+        return {"autorizada": False, "nombre": None, "tipo": None, "sector_nombre": None}
+    terminal = db.query(models.TerminalAutorizada).filter(
+        models.TerminalAutorizada.llave_token == token.strip(),
+        models.TerminalAutorizada.activa == True
+    ).first()
+    if not terminal:
+        return {"autorizada": False, "nombre": None, "tipo": None, "sector_nombre": None}
     return {
-        "autorizada": res["autorizada"],
-        "metodo": res["metodo"],
-        "nombre": res["nombre"],
-        "ip": res["ip"],
-        "hay_zonas_gps": hay_gps,
-        "detalle": res["detalle"]
+        "autorizada": True,
+        "nombre": terminal.nombre,
+        "tipo": getattr(terminal, "tipo", None) or "PC",
+        "sector_nombre": getattr(terminal, "sector_nombre", None) or "General"
     }
 
 @app.get("/admin/mi-ip")
 def ver_mi_ip_admin(request: Request, admin: models.Encargado = Depends(obtener_admin_total)):
     return {"ip": obtener_ip_cliente(request)}
 
-# --- PCs AUTORIZADAS ---
 @app.get("/admin/terminales")
 def ver_terminales_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     terminales = db.query(models.TerminalAutorizada).order_by(models.TerminalAutorizada.id.desc()).all()
     return [{
         "id": t.id,
         "nombre": t.nombre,
+        "tipo": getattr(t, "tipo", None) or "PC",
+        "sector_nombre": getattr(t, "sector_nombre", None) or "General",
+        "ip_registro": getattr(t, "ip_registro", None) or "-",
+        "ultima_ip": getattr(t, "ultima_ip", None) or "-",
         "activa": t.activa,
         "creada_el": t.creada_el,
         "ultimo_uso": t.ultimo_uso or "Sin usos aún"
     } for t in terminales]
 
 @app.post("/admin/terminales")
-def autorizar_nueva_terminal(datos: TerminalNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
+def autorizar_nueva_terminal(datos: TerminalNueva, request: Request, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     nom = datos.nombre.strip().upper()
     if not nom:
-        raise HTTPException(status_code=400, detail="Ingrese un nombre para identificar esta PC.")
+        raise HTTPException(status_code=400, detail="Ingrese un nombre para identificar este equipo.")
     existe = db.query(models.TerminalAutorizada).filter(func.upper(models.TerminalAutorizada.nombre) == nom).first()
     if existe:
-        raise HTTPException(status_code=400, detail="Ya existe una PC autorizada con ese nombre.")
+        raise HTTPException(status_code=400, detail="Ya existe un equipo habilitado con ese nombre.")
     
+    tipo_eq = "CELULAR" if (datos.tipo or "").strip().upper() == "CELULAR" else "PC"
+    sector_nom = (datos.sector_nombre or "General").strip()
+    ip_actual = obtener_ip_cliente(request)
     llave = secrets.token_urlsafe(32)
     ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
 
     nueva = models.TerminalAutorizada(
         nombre=nom,
+        tipo=tipo_eq,
+        sector_nombre=sector_nom,
         llave_token=llave,
+        ip_registro=ip_actual,
+        ultima_ip=ip_actual,
         activa=True,
         creada_el=ahora_str,
         ultimo_uso=None
@@ -474,11 +369,17 @@ def autorizar_nueva_terminal(datos: TerminalNueva, db: Session = Depends(get_db)
     db.commit()
     db.refresh(nueva)
 
-    registrar_auditoria(db, admin, "AUTORIZÓ TERMINAL PC", f"Habilitó la PC '{nom}' como terminal oficial de fichaje.")
+    registrar_auditoria(
+        db, admin, f"HABILITÓ {tipo_eq}",
+        f"Habilitó {tipo_eq} '{nom}' (Sector: {sector_nom} | IP: {ip_actual})"
+    )
     return {
-        "mensaje": f"PC '{nom}' autorizada con éxito como Terminal de Fichaje.",
+        "mensaje": f"{tipo_eq} '{nom}' habilitado con éxito (IP registrada: {ip_actual}).",
         "id": nueva.id,
         "nombre": nueva.nombre,
+        "tipo": nueva.tipo,
+        "sector_nombre": nueva.sector_nombre,
+        "ip_registro": ip_actual,
         "llave_token": nueva.llave_token
     }
 
@@ -486,137 +387,25 @@ def autorizar_nueva_terminal(datos: TerminalNueva, db: Session = Depends(get_db)
 def cambiar_estado_terminal(terminal_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     term = db.query(models.TerminalAutorizada).filter(models.TerminalAutorizada.id == terminal_id).first()
     if not term:
-        raise HTTPException(status_code=404, detail="Terminal no encontrada.")
+        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
     term.activa = not term.activa
     db.commit()
-    accion = "REACTIVÓ TERMINAL PC" if term.activa else "REVOCÓ TERMINAL PC"
-    registrar_auditoria(db, admin, accion, f"Cambió el estado de la PC '{term.nombre}' a {'AUTORIZADA' if term.activa else 'REVOCADA'}")
-    return {"mensaje": f"PC '{term.nombre}' {'reactivada' if term.activa else 'revocada'} correctamente."}
+    tipo_eq = getattr(term, "tipo", None) or "PC"
+    accion = f"REACTIVÓ {tipo_eq}" if term.activa else f"REVOCÓ {tipo_eq}"
+    registrar_auditoria(db, admin, accion, f"Cambió el estado de '{term.nombre}' a {'HABILITADO' if term.activa else 'REVOCADO'}")
+    return {"mensaje": f"Equipo '{term.nombre}' {'reactivado' if term.activa else 'revocado'} correctamente."}
 
 @app.delete("/admin/terminales/{terminal_id}")
 def eliminar_terminal(terminal_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
     term = db.query(models.TerminalAutorizada).filter(models.TerminalAutorizada.id == terminal_id).first()
     if not term:
-        raise HTTPException(status_code=404, detail="Terminal no encontrada.")
+        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
     nom = term.nombre
+    tipo_eq = getattr(term, "tipo", None) or "PC"
     db.delete(term)
     db.commit()
-    registrar_auditoria(db, admin, "ELIMINÓ TERMINAL PC", f"Eliminó definitivamente la autorización de la PC '{nom}'")
-    return {"mensaje": f"Terminal '{nom}' eliminada definitivamente."}
-
-# --- REDES WI-FI AUTORIZADAS (POR IP PÚBLICA) ---
-@app.get("/admin/redes")
-def ver_redes_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    redes = db.query(models.RedAutorizada).order_by(models.RedAutorizada.id.desc()).all()
-    return [{
-        "id": r.id,
-        "nombre": r.nombre,
-        "ip_publica": r.ip_publica,
-        "activa": r.activa,
-        "creada_el": r.creada_el
-    } for r in redes]
-
-@app.post("/admin/redes")
-def crear_red_admin(datos: RedNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    nom = datos.nombre.strip().upper()
-    ip = datos.ip_publica.strip()
-    if not nom or not ip:
-        raise HTTPException(status_code=400, detail="Complete el nombre de la red y la IP pública.")
-    existe = db.query(models.RedAutorizada).filter(
-        (func.upper(models.RedAutorizada.nombre) == nom) | (models.RedAutorizada.ip_publica == ip)
-    ).first()
-    if existe:
-        raise HTTPException(status_code=400, detail="Ese nombre de red o esa IP pública ya están registrados.")
-    
-    ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
-    nueva = models.RedAutorizada(nombre=nom, ip_publica=ip, activa=True, creada_el=ahora_str)
-    db.add(nueva)
-    db.commit()
-    registrar_auditoria(db, admin, "ALTA RED WI-FI", f"Autorizó fichaje celular desde red '{nom}' (IP: {ip})")
-    return {"mensaje": f"Red Wi-Fi '{nom}' ({ip}) autorizada con éxito."}
-
-@app.put("/admin/redes/{red_id}/estado")
-def cambiar_estado_red(red_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    red = db.query(models.RedAutorizada).filter(models.RedAutorizada.id == red_id).first()
-    if not red:
-        raise HTTPException(status_code=404, detail="Red no encontrada.")
-    red.activa = not red.activa
-    db.commit()
-    accion = "ACTIVÓ RED WI-FI" if red.activa else "DESACTIVÓ RED WI-FI"
-    registrar_auditoria(db, admin, accion, f"Cambió red '{red.nombre}' ({red.ip_publica}) a {'ACTIVA' if red.activa else 'INACTIVA'}")
-    return {"mensaje": f"Red '{red.nombre}' {'activada' if red.activa else 'desactivada'} correctamente."}
-
-@app.delete("/admin/redes/{red_id}")
-def eliminar_red(red_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    red = db.query(models.RedAutorizada).filter(models.RedAutorizada.id == red_id).first()
-    if not red:
-        raise HTTPException(status_code=404, detail="Red no encontrada.")
-    detalle = f"'{red.nombre}' ({red.ip_publica})"
-    db.delete(red)
-    db.commit()
-    registrar_auditoria(db, admin, "BAJA RED WI-FI", f"Eliminó la red autorizada {detalle}")
-    return {"mensaje": f"Red {detalle} eliminada."}
-
-# --- ZONAS GPS AUTORIZADAS ---
-@app.get("/admin/zonas-gps")
-def ver_zonas_gps_admin(db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    zonas = db.query(models.ZonaGPS).order_by(models.ZonaGPS.id.desc()).all()
-    return [{
-        "id": z.id,
-        "nombre": z.nombre,
-        "latitud": z.latitud,
-        "longitud": z.longitud,
-        "radio_metros": z.radio_metros,
-        "activa": z.activa,
-        "creada_el": z.creada_el
-    } for z in zonas]
-
-@app.post("/admin/zonas-gps")
-def crear_zona_gps_admin(datos: ZonaGPSNueva, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    nom = datos.nombre.strip().upper()
-    if not nom:
-        raise HTTPException(status_code=400, detail="Ingrese un nombre para la ubicación GPS.")
-    if datos.radio_metros < 15 or datos.radio_metros > 2000:
-        raise HTTPException(status_code=400, detail="El radio permitido debe estar entre 15 y 2000 metros.")
-    existe = db.query(models.ZonaGPS).filter(func.upper(models.ZonaGPS.nombre) == nom).first()
-    if existe:
-        raise HTTPException(status_code=400, detail="Ya existe una zona GPS con ese nombre.")
-    
-    ahora_str = obtener_ahora_arg().strftime("%d/%m/%Y %H:%M:%S")
-    nueva = models.ZonaGPS(
-        nombre=nom,
-        latitud=datos.latitud,
-        longitud=datos.longitud,
-        radio_metros=datos.radio_metros,
-        activa=True,
-        creada_el=ahora_str
-    )
-    db.add(nueva)
-    db.commit()
-    registrar_auditoria(db, admin, "ALTA ZONA GPS", f"Creó zona GPS '{nom}' ({datos.latitud}, {datos.longitud}) radio {datos.radio_metros}m")
-    return {"mensaje": f"Zona GPS '{nom}' (radio {datos.radio_metros} m) guardada con éxito."}
-
-@app.put("/admin/zonas-gps/{zona_id}/estado")
-def cambiar_estado_zona_gps(zona_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    z = db.query(models.ZonaGPS).filter(models.ZonaGPS.id == zona_id).first()
-    if not z:
-        raise HTTPException(status_code=404, detail="Zona GPS no encontrada.")
-    z.activa = not z.activa
-    db.commit()
-    accion = "ACTIVÓ ZONA GPS" if z.activa else "DESACTIVÓ ZONA GPS"
-    registrar_auditoria(db, admin, accion, f"Cambió zona GPS '{z.nombre}' a {'ACTIVA' if z.activa else 'INACTIVA'}")
-    return {"mensaje": f"Zona GPS '{z.nombre}' {'activada' if z.activa else 'desactivada'} correctamente."}
-
-@app.delete("/admin/zonas-gps/{zona_id}")
-def eliminar_zona_gps(zona_id: int, db: Session = Depends(get_db), admin: models.Encargado = Depends(obtener_admin_total)):
-    z = db.query(models.ZonaGPS).filter(models.ZonaGPS.id == zona_id).first()
-    if not z:
-        raise HTTPException(status_code=404, detail="Zona GPS no encontrada.")
-    nom = z.nombre
-    db.delete(z)
-    db.commit()
-    registrar_auditoria(db, admin, "BAJA ZONA GPS", f"Eliminó la zona GPS '{nom}'")
-    return {"mensaje": f"Zona GPS '{nom}' eliminada."}
+    registrar_auditoria(db, admin, f"ELIMINÓ {tipo_eq}", f"Eliminó definitivamente la habilitación de '{nom}'")
+    return {"mensaje": f"Equipo '{nom}' eliminado definitivamente."}
 
 # ==========================================
 # CATÁLOGOS: SECTORES, SECRETARÍAS, FUNCIONES Y FERIADOS
@@ -1439,34 +1228,29 @@ def obtener_historial_empleado(empleado_id: int, fecha_inicio: date, fecha_fin: 
     }
 
 # =====================================================================
-# KIOSCO POR DNI: PC AUTORIZADA / WI-FI MUNICIPAL / GPS + FOTO OBLIGATORIA
+# KIOSCO POR DNI: VALIDACIÓN POR EQUIPO HABILITADO (PC O CELULAR) + IP
 # =====================================================================
 @app.post("/kiosco/fichar")
 def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = Depends(get_db)):
-    validacion = validar_origen_kiosco(
-        db=db,
-        request=request,
-        terminal_token=datos.terminal_token,
-        lat=datos.latitud,
-        lng=datos.longitud
-    )
+    token_equipo = (datos.terminal_token or "").strip()
+    terminal = db.query(models.TerminalAutorizada).filter(
+        models.TerminalAutorizada.llave_token == token_equipo,
+        models.TerminalAutorizada.activa == True
+    ).first()
 
-    if not validacion["autorizada"]:
-        raise HTTPException(status_code=403, detail=validacion["detalle"])
+    if not terminal:
+        raise HTTPException(status_code=403, detail="NO HABILITADO PARA REGISTRAR")
 
     ahora = obtener_ahora_arg()
-    if validacion["terminal_obj"]:
-        validacion["terminal_obj"].ultimo_uso = ahora.strftime("%d/%m/%Y %H:%M:%S")
+    ip_actual = obtener_ip_cliente(request)
+    terminal.ultimo_uso = ahora.strftime("%d/%m/%Y %H:%M:%S")
+    terminal.ultima_ip = ip_actual
+
+    tipo_eq = getattr(terminal, "tipo", None) or "PC"
+    etiqueta_origen = f"{tipo_eq}: {terminal.nombre} (IP: {ip_actual})"
 
     dni_limpio = limpiar_solo_numeros(datos.dni)
     tipo = datos.tipo.lower().strip()
-
-    # Foto obligatoria si ficha desde celular (Wi-Fi o GPS)
-    if validacion["metodo"] in ["wifi", "gps"] and tipo in ["entrada", "salida"] and not datos.foto_base64:
-        raise HTTPException(
-            status_code=400,
-            detail="Para fichar desde su celular es obligatorio permitir el acceso a la cámara y tomar la fotografía de verificación."
-        )
 
     empleado = db.query(models.Empleado).filter(
         models.Empleado.dni == dni_limpio,
@@ -1478,7 +1262,6 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
 
     hoy = ahora.date()
     hora_actual = ahora.strftime("%H:%M")
-    etiqueta_origen = validacion["etiqueta_registro"]
 
     asistencia = db.query(models.Asistencia).filter(
         models.Asistencia.empleado_id == empleado.id,
@@ -1557,7 +1340,7 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
             "empleado": empleado.nombre_completo,
             "sector": empleado.sector.nombre if empleado.sector else "Sin sector",
             "mensaje": f"¡Entrada registrada a las {hora_actual} hs!",
-            "submensaje": f"Para completar tus 6 horas de trabajo, tu horario de salida hoy es a las {calc['salida_estimada']} hs. ({aviso_foto} | Origen: {validacion['nombre']})"
+            "submensaje": f"Para completar tus 6 horas de trabajo, tu horario de salida hoy es a las {calc['salida_estimada']} hs. ({aviso_foto} | {terminal.nombre})"
         }
 
     elif tipo == "salida":
@@ -1579,7 +1362,7 @@ def fichar_por_dni(datos: FichajeKioscoRequest, request: Request, db: Session = 
             "empleado": empleado.nombre_completo,
             "sector": empleado.sector.nombre if empleado.sector else "Sin sector",
             "mensaje": f"¡Salida registrada a las {hora_actual} hs!",
-            "submensaje": f"Tiempo total trabajado hoy: {calc['trabajado_str']}. {estado_jornada} (Origen: {validacion['nombre']})"
+            "submensaje": f"Tiempo total trabajado hoy: {calc['trabajado_str']}. {estado_jornada} ({terminal.nombre})"
         }
     else:
         raise HTTPException(status_code=400, detail="Acción inválida.")
